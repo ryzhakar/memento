@@ -27,7 +27,7 @@ PLANTS: dict[str, tuple[Callable[[Path], None], str]] = {
     "an events line whose time runs backwards": (lambda root: append_to(root, OPEN_DAY, "2026-10-01T00:01 | self | decision | early\n"), "goes back from"),
     "an events line off the actor forms": (lambda root: append_to(root, OPEN_DAY, "2026-10-01T23:59 | nobody | decision | x\n"), "actor 'nobody' is not owner"),
     "a charter section out of its names": (lambda root: replace_once(root, "CLAUDE.md", "## Pointers", "## Elsewhere"), "do not follow the schema's"),
-    "a rule with no ground": (lambda root: replace_once(root, "docs/conventions.md", "ground  owner ruling 2026-08-04\n", ""), "missing ground"),
+    "a rule with no why": (lambda root: replace_once(root, "docs/conventions.md", "why     memory drifts\n", ""), "missing why"),
     "a close block label misspelt": (lambda root: replace_once(root, f"{CLOSED_DAY}session.md", "next", "nxt"), "line outside the close fields"),
     "a failure entry missing its mechanism": (lambda root: replace_once(root, f"{CLOSED_DAY}failures.md", "Mechanism:", "Cause:"), "paragraphs open"),
 }

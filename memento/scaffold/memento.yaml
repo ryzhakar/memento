@@ -43,15 +43,14 @@ kinds:
     budget_tokens: 18000
     verification: grounded
     headings: [commit & merge, code, measuring & quoting, reviewing & tests, writing craft, delegating agents, owner]
-    labels: [when, do, never, why, ground, except]
-    required_labels: [when, do, ground]
+    labels: [when, do, never, why, except]
+    required_labels: [when, do, never, why]
     label_width: 8
     format: >
       One block per rule under the headings, in their order: `### <id>` heading
       of hyphen-joined lowercase words, unique in file, then one line per label
       in labels' order, each padded to label_width; every block carries required
-      labels. except names known misapplication; ground names committed path,
-      commit SHA, record heading or dated owner ruling.
+      labels. except names known misapplication.
     admission: >
       Project-local rules, and project-local clarifications or extensions of
       third-party instructions. Refuses what the system is (fact), incident

@@ -48,12 +48,12 @@ kinds:
     - do
     - never
     - why
-    - ground
     - except
     required_labels:
     - when
     - do
-    - ground
+    - never
+    - why
     label_width: 8
   change:
     home: docs/architecture_log.md

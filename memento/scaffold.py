@@ -55,7 +55,7 @@ STUBS = {
 MAP_ROWS = (
     ("CLAUDE.md", "charter", "self", "goals, session start, prime directives, pointers"),
     ("docs/ground-truth.md", "frame", "self", "the problem as given"),
-    ("docs/conventions.md", "directive", "self", "how to work: rules with grounds"),
+    ("docs/conventions.md", "directive", "self", "how to work: rules"),
     ("docs/architecture_log.md", "change", "self", "how the system's core changed"),
     (".claude/memento.yaml", "schema", "self", "record kinds, homes, formats, admission"),
     (".claude/memento-map.md", "map", "start", "index of records"),

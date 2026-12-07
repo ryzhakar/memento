@@ -15,7 +15,7 @@ from memento import Environment, Refusal, announce, construct, known_name, quiet
 from memento.candidate import refuse_new_failures
 from memento.findings import DATE, SHA, Corpus, Finding, fail, warn
 from memento.git import untracked_files
-from memento.pointers import ground_findings, home_of
+from memento.pointers import home_of
 from memento.project import config_space, journal_space, project_of, spec_archive_path, spec_path
 from memento.schema import AMEND_TOGETHER, SCHEMA_HOME, Schema, home_pattern, load_corpus
 
@@ -233,9 +233,8 @@ class DirectiveRule(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     when: str
     do: str
-    never: str | None = None
-    why: str | None = None
-    ground: str
+    never: str
+    why: str
     except_: str | None = Field(default=None, alias="except")
 
     @model_validator(mode="before")
@@ -285,7 +284,7 @@ def labelled_lines(rule_lines: list[tuple[int, str]], width: int) -> tuple[dict[
 
 
 def check_directives(corpus: Corpus) -> Iterator[Finding]:
-    """Fail directive headings, rule ids, label lines, label values and grounds that break the schema's directive shape."""
+    """Fail directive headings, rule ids, label lines, label values that break the schema's directive shape."""
     spec = corpus.schema["kinds"]["directive"]
     path = home_of(corpus, "directive")
     width = spec["label_width"]
@@ -319,9 +318,6 @@ def check_directives(corpus: Corpus) -> Iterator[Finding]:
                 construct(DirectiveRule, **{label: value for label, (_line, value) in body.items()})
             except Refusal as refusal:
                 yield fail(where, f"{rule_id}: {refusal}")
-        if "ground" in body:
-            ground_line, ground_value = body["ground"]
-            yield from ground_findings(corpus, f"{path}:{ground_line}", ground_value)
 
 
 def parsed_date(value: object) -> object:
@@ -724,12 +720,12 @@ def spec_archive(environment: Environment, name: str) -> tuple[str, str]:
     "add",
     help=(
         "Add a new rule at the end of its heading's section in the directive record, from a block-form YAML file "
-        "naming id, heading, when, do, never, why, ground and except. Prints '<directive home>: <id>'. Refuses: "
+        "naming id, heading, when, do, never, why and except. Prints '<directive home>: <id>'. Refuses: "
         "a file that does not read, is not UTF-8, is not valid YAML or is not a mapping; a key that is not text; "
         "a missing or non-text id or heading; a label that is not a rule label; a required label (when, do, "
-        "ground) is missing; a label value that is not text; a label value that is empty, blank or carries a line "
-        "break; the id is not lowercase words joined by hyphens; the heading is not one of the schema's; a ground "
-        "naming no committed path, SHA, record heading or dated owner ruling; the id already exists; any other "
+        "never, why) is missing; a label value that is not text; a label value that is empty, blank or carries a line "
+        "break; the id is not lowercase words joined by hyphens; the heading is not one of the schema's; "
+        "the id already exists; any other "
         "candidate FAIL."
     ),
 )
@@ -770,14 +766,13 @@ def directive_replace_command(
         "values with that label replaced, validated as 'directive replace' validates a rule file, and landed in place "
         "under its heading. Reads .claude/memento.yaml and the directive record. Prints '<directive home>: <id>'. "
         "Refuses: a label that is not a rule label (naming the labels); the id does not exist; a rule whose lines "
-        "do not parse; a value that is empty, blank or carries a line break; a ground naming no committed path, SHA, "
-        "record heading or dated owner ruling; any other candidate FAIL."
+        "do not parse; a value that is empty, blank or carries a line break; any other candidate FAIL."
     ),
 )
 def directive_set_command(
     ctx: typer.Context,
     rule_id: str = typer.Argument(..., help="The rule's id."),
-    label: str = typer.Argument(..., help="The label to set: when, do, never, why, ground or except."),
+    label: str = typer.Argument(..., help="The label to set: when, do, never, why or except."),
     value: str = typer.Argument(..., help="The label's new value, one line."),
     quiet: bool = quiet_option(),
 ) -> None:

@@ -47,7 +47,7 @@ def charter_text(spec: dict[str, Any]) -> str:
 
 
 def directive_text(spec: dict[str, Any]) -> str:
-    """Conventions with every schema heading and one grounded rule under the first."""
+    """Conventions with every schema heading and one rule under the first."""
     width = spec["label_width"]
     lines = ["# Conventions", ""]
     for number, heading in enumerate(spec["headings"]):
@@ -57,7 +57,8 @@ def directive_text(spec: dict[str, Any]) -> str:
                 "### measure-first",
                 "when".ljust(width) + "quoting a number",
                 "do".ljust(width) + "measure it first",
-                "ground".ljust(width) + "owner ruling 2026-08-04",
+                "never".ljust(width) + "a number from memory",
+                "why".ljust(width) + "memory drifts",
                 "",
             ]
     return "\n".join(lines)

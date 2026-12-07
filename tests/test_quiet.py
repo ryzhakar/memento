@@ -67,12 +67,12 @@ def change_repair(root: Path, scratch: Path) -> Invocation:
 
 def directive_file(root: Path, _scratch: Path) -> str:
     """A rule file for `measure-first` with a changed `do`."""
-    return write_yaml(root, RULE_YAML, {"id": "measure-first", "heading": "commit & merge", "when": "quoting a number", "do": "measure it twice", "ground": "owner ruling 2026-08-04"})
+    return write_yaml(root, RULE_YAML, {"id": "measure-first", "heading": "commit & merge", "when": "quoting a number", "do": "measure it twice", "never": "n", "why": "w"})
 
 
 def directive_new(root: Path, scratch: Path) -> Invocation:
     """`directive add` of a new rule."""
-    rule = write_yaml(root, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"})
+    rule = write_yaml(root, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w"})
     return ("directive", "add", rule), None
 
 

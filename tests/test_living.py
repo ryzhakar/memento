@@ -51,16 +51,15 @@ def test_directive_add_lands_a_new_block_at_the_end_of_its_heading_section(recor
             "heading": "pipeline code",
             "when": "writing new code",
             "do": "follow the pattern",
-            "never": None,
+            "never": "deviate",
             "why": "consistency",
-            "ground": "owner ruling 2026-08-04",
             "except": None,
         },
     )
     result = run_memento(record_tree, "directive", "add", rule)
     assert (result.exit_code, result.stdout) == (0, "docs/conventions.md: new-rule\n")
     text = (record_tree / "docs/conventions.md").read_text(encoding="utf-8")
-    assert "## pipeline code\n\n### new-rule\nwhen    writing new code\ndo      follow the pattern\nwhy     consistency\nground  owner ruling 2026-08-04\n\n## measuring" in text
+    assert "## pipeline code\n\n### new-rule\nwhen    writing new code\ndo      follow the pattern\nnever   deviate\nwhy     consistency\n\n## measuring" in text
     assert run_memento(record_tree, "check").exit_code == 0
 
 
@@ -68,14 +67,14 @@ def test_directive_add_refuses_a_heading_the_schema_does_not_have(record_tree: P
     rule = write_yaml(
         record_tree,
         RULE_YAML,
-        {"id": "new-rule", "heading": "nonexistent heading", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"},
+        {"id": "new-rule", "heading": "nonexistent heading", "when": "x", "do": "y", "never": "n", "why": "w"},
     )
     assert_refused(record_tree, "heading 'nonexistent heading' is not one of the schema's headings", "directive", "add", rule)
 
 
 def test_directive_add_refuses_a_duplicate_id(record_tree: Path) -> None:
     rule = write_yaml(
-        record_tree, RULE_YAML, {"id": "measure-first", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"}
+        record_tree, RULE_YAML, {"id": "measure-first", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w"}
     )
     result = run_memento(record_tree, "directive", "add", rule)
     assert result.exit_code == 1
@@ -85,7 +84,7 @@ def test_directive_add_refuses_a_duplicate_id(record_tree: Path) -> None:
 
 def test_directive_add_refuses_an_id_outside_the_pattern(record_tree: Path) -> None:
     rule = write_yaml(
-        record_tree, RULE_YAML, {"id": "Not Valid", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"}
+        record_tree, RULE_YAML, {"id": "Not Valid", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w"}
     )
     result = run_memento(record_tree, "directive", "add", rule)
     assert result.exit_code == 1
@@ -94,7 +93,7 @@ def test_directive_add_refuses_an_id_outside_the_pattern(record_tree: Path) -> N
 
 
 def test_directive_add_refuses_a_missing_required_label(record_tree: Path) -> None:
-    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "x", "ground": "owner ruling 2026-08-04"})
+    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "x", "never": "n", "why": "w"})
     assert_refused(record_tree, "label 'do' is missing", "directive", "add", rule)
 
 
@@ -104,18 +103,18 @@ def test_directive_add_names_the_first_missing_label_in_the_schemas_order(record
 
 
 def test_directive_add_refuses_a_blank_label_value_as_empty(record_tree: Path) -> None:
-    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "   ", "do": "y", "ground": "owner ruling 2026-08-04"})
+    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "   ", "do": "y", "never": "n", "why": "w"})
     assert_refused(record_tree, "label 'when' is empty", "directive", "add", rule)
 
 
 def test_directive_add_refuses_an_empty_label_value_as_empty(record_tree: Path) -> None:
-    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "", "do": "y", "ground": "owner ruling 2026-08-04"})
+    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "", "do": "y", "never": "n", "why": "w"})
     assert_refused(record_tree, "label 'when' is empty", "directive", "add", rule)
 
 
 def test_directive_add_refuses_a_label_value_spanning_two_lines(record_tree: Path) -> None:
     rule = write_yaml(
-        record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "first\nsecond", "do": "y", "ground": "owner ruling 2026-08-04"}
+        record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "first\nsecond", "do": "y", "never": "n", "why": "w"}
     )
     assert_refused(record_tree, "label 'when' carries a line break", "directive", "add", rule)
 
@@ -124,7 +123,7 @@ def test_directive_add_names_the_label_not_the_field_when_refusing_an_empty_exce
     rule = write_yaml(
         record_tree,
         RULE_YAML,
-        {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04", "except": ""},
+        {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w", "except": ""},
     )
     assert_refused(record_tree, "label 'except' is empty", "directive", "add", rule)
 
@@ -139,7 +138,7 @@ def test_directive_add_names_the_label_not_the_field_when_refusing_an_empty_exce
     ],
 )
 def test_directive_add_refuses_an_id_or_heading_that_is_missing_or_not_text(record_tree: Path, field: str, value: object, problem: str) -> None:
-    data = {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"}
+    data = {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w"}
     if value is ABSENT:
         del data[field]
     else:
@@ -160,13 +159,13 @@ def test_directive_add_refuses_a_label_the_rule_does_not_have(record_tree: Path)
     rule = write_yaml(
         record_tree,
         RULE_YAML,
-        {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04", "whn": "x"},
+        {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w", "whn": "x"},
     )
     assert_refused(record_tree, "label 'whn' is not a rule label", "directive", "add", rule)
 
 
 def test_directive_add_names_a_misspelt_label_before_the_label_it_leaves_missing(record_tree: Path) -> None:
-    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "whn": "x", "do": "y", "ground": "owner ruling 2026-08-04"})
+    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "whn": "x", "do": "y", "never": "n", "why": "w"})
     assert_refused(record_tree, "label 'whn' is not a rule label", "directive", "add", rule)
 
 
@@ -175,7 +174,7 @@ def test_directive_add_refuses_a_label_value_that_is_not_text(record_tree: Path,
     rule = write_yaml(
         record_tree,
         RULE_YAML,
-        {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04", label: value},
+        {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w", label: value},
     )
     assert_refused(record_tree, f"label '{label}' is not text", "directive", "add", rule)
 
@@ -192,14 +191,6 @@ def test_directive_add_help_names_the_unknown_label_and_non_text_refusals(record
     assert "a label value that is not text" in help_text
 
 
-def test_directive_add_refuses_a_ground_naming_no_committed_path_or_ruling(record_tree: Path) -> None:
-    rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "nothing here"})
-    result = run_memento(record_tree, "directive", "add", rule)
-    assert result.exit_code == 1
-    assert "FAIL" not in result.stdout
-    assert "names no committed path" in result.stderr or "adds 1 FAIL" in result.stderr
-
-
 def test_directive_replace_with_its_own_content_is_a_byte_no_op(record_tree: Path) -> None:
     before = (record_tree / "docs/conventions.md").read_bytes()
     rule = write_yaml(
@@ -210,7 +201,8 @@ def test_directive_replace_with_its_own_content_is_a_byte_no_op(record_tree: Pat
             "heading": "commit & merge",
             "when": "quoting a number",
             "do": "measure it first",
-            "ground": "owner ruling 2026-08-04",
+            "never": "a number from memory",
+            "why": "memory drifts",
         },
     )
     result = run_memento(record_tree, "directive", "replace", rule)
@@ -227,7 +219,8 @@ def test_directive_replace_moves_the_block_when_its_heading_changed(record_tree:
             "heading": "pipeline code",
             "when": "quoting a number",
             "do": "measure it first",
-            "ground": "owner ruling 2026-08-04",
+            "never": "a number from memory",
+            "why": "memory drifts",
         },
     )
     result = run_memento(record_tree, "directive", "replace", rule)
@@ -239,7 +232,7 @@ def test_directive_replace_moves_the_block_when_its_heading_changed(record_tree:
 
 def test_directive_replace_refuses_an_absent_id(record_tree: Path) -> None:
     rule = write_yaml(
-        record_tree, RULE_YAML, {"id": "no-such-rule", "heading": "commit & merge", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"}
+        record_tree, RULE_YAML, {"id": "no-such-rule", "heading": "commit & merge", "when": "x", "do": "y", "never": "n", "why": "w"}
     )
     assert_refused(record_tree, "rule 'no-such-rule' is not in docs/conventions.md", "directive", "replace", rule)
 
@@ -273,8 +266,8 @@ def test_directive_drop_refuses_a_rule_still_cited(record_tree: Path) -> None:
 
 
 def test_directive_labels_match_the_schemas(record_tree: Path) -> None:
-    assert list(DIRECTIVE_LABELS) == ["when", "do", "never", "why", "ground", "except"]
-    assert list(DIRECTIVE_REQUIRED_LABELS) == ["when", "do", "ground"]
+    assert list(DIRECTIVE_LABELS) == ["when", "do", "never", "why", "except"]
+    assert list(DIRECTIVE_REQUIRED_LABELS) == ["when", "do", "never", "why"]
 
 
 def test_a_schema_dropping_a_directive_label_fails_the_structure_agreement(record_tree: Path) -> None:
@@ -347,7 +340,7 @@ def row_data(**overrides: object) -> dict:
 @pytest.mark.parametrize(
     ("group", "verb", "fields"),
     [
-        ("directive", "add", {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04"}),
+        ("directive", "add", {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "never": "n", "why": "w"}),
         ("results", "add", row_data()),
         ("results", "replace", row_data(approach="contender", world="contender")),
     ],
@@ -619,7 +612,8 @@ def test_fact_replace_refuses_a_candidate_fail(record_tree: Path) -> None:
 
 
 def test_fact_replace_deleting_a_heading_another_record_points_at_refuses(record_tree: Path) -> None:
-    (record_tree / "docs/conventions.md").write_text((FIXTURES / "conventions.md").read_text(encoding="utf-8"), encoding="utf-8")
+    cited = (FIXTURES / "conventions.md").read_text(encoding="utf-8").replace("why     a run must reproduce\n", "why     a run must reproduce; capabilities § Scoring\n")
+    (record_tree / "docs/conventions.md").write_text(cited, encoding="utf-8")
     git(record_tree, "add", "docs/conventions.md")
     git(record_tree, "commit", "-q", "-m", "fixture sample conventions citing a capabilities heading")
     result = run_memento(record_tree, "fact", "replace", "## Scoring\n", "## Renamed Scoring\n")
@@ -723,7 +717,7 @@ def test_check_map_refuses_a_path_that_only_starts_with_a_home(record_tree: Path
 RESULTS_FILE = "docs/results.md"
 CONVENTIONS_FILE = "docs/conventions.md"
 COLUMNS_NAMED = "approach, world, labels, folds, R@P95/fold, P@R10/fold, P@R30/fold, P@R50/fold, bar, run, verdict, date"
-LABELS_NAMED = "when, do, never, why, ground, except"
+LABELS_NAMED = "when, do, never, why, except"
 CONTENDER_ROW = "| contender | contender | contender | contender | contender | contender | contender | contender | contender | contender | contender | 2026-10-01 |"
 
 
@@ -819,9 +813,9 @@ def test_results_set_refuses_a_row_whose_cells_do_not_match_the_columns(record_t
 @pytest.mark.parametrize(
     ("label", "value", "expected_block"),
     [
-        ("why", "a reason", "when    quoting a number\ndo      measure it first\nwhy     a reason\nground  owner ruling 2026-08-04"),
-        ("do", "measure it twice", "when    quoting a number\ndo      measure it twice\nground  owner ruling 2026-08-04"),
-        ("except", "a rehearsal", "when    quoting a number\ndo      measure it first\nground  owner ruling 2026-08-04\nexcept  a rehearsal"),
+        ("why", "a reason", "when    quoting a number\ndo      measure it first\nnever   a number from memory\nwhy     a reason"),
+        ("do", "measure it twice", "when    quoting a number\ndo      measure it twice\nnever   a number from memory\nwhy     memory drifts"),
+        ("except", "a rehearsal", "when    quoting a number\ndo      measure it first\nnever   a number from memory\nwhy     memory drifts\nexcept  a rehearsal"),
     ],
 )
 def test_directive_set_changes_one_label_of_the_rule_in_place_and_in_schema_order(record_tree: Path, label: str, value: str, expected_block: str) -> None:
@@ -829,7 +823,7 @@ def test_directive_set_changes_one_label_of_the_rule_in_place_and_in_schema_orde
     result = run_memento(record_tree, "directive", "set", "measure-first", label, value)
     assert (result.exit_code, result.stdout) == (0, f"{CONVENTIONS_FILE}: measure-first\n")
     after = (record_tree / CONVENTIONS_FILE).read_text(encoding="utf-8")
-    old_block = "when    quoting a number\ndo      measure it first\nground  owner ruling 2026-08-04"
+    old_block = "when    quoting a number\ndo      measure it first\nnever   a number from memory\nwhy     memory drifts"
     assert after == before.replace(old_block, expected_block)
     assert run_memento(record_tree, "check").exit_code == 0
 
@@ -848,7 +842,6 @@ def test_directive_set_writes_the_bytes_directive_replace_writes_for_the_whole_r
             "do": "take the seed from config",
             "never": "a module-level seed",
             "why": "a run must reproduce, whatever the machine",
-            "ground": "capabilities § Scoring",
             "except": "a test that seeds by loop index",
         },
     )
@@ -888,19 +881,11 @@ def test_directive_set_refuses_a_value_the_label_refuses(record_tree: Path, valu
     assert_refused(record_tree, message, "directive", "set", "measure-first", "do", value)
 
 
-def test_directive_set_refuses_a_ground_that_would_add_a_records_failure(record_tree: Path) -> None:
-    before = (record_tree / CONVENTIONS_FILE).read_bytes()
-    result = run_memento(record_tree, "directive", "set", "measure-first", "ground", "a hunch")
-    assert (result.exit_code, result.stdout) == (1, "")
-    assert "refused: the change adds 1 FAIL" in result.stderr
-    assert (record_tree / CONVENTIONS_FILE).read_bytes() == before
-
-
 def test_directive_set_refuses_a_rule_whose_block_does_not_parse(record_tree: Path) -> None:
     replace_once(record_tree, CONVENTIONS_FILE, "do      measure it first\n", "do measure it first\n")
     assert_refused(
         record_tree,
-        "rule 'measure-first' does not parse: not a 'when/do/never/why/ground/except' line padded to 8; 'memento directive replace' writes it whole",
+        "rule 'measure-first' does not parse: not a 'when/do/never/why/except' line padded to 8; 'memento directive replace' writes it whole",
         "directive",
         "set",
         "measure-first",

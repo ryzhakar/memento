@@ -390,7 +390,7 @@ def tree_citing_untracked_paths(record_tree: Path) -> Path:
     schema = yaml.safe_load((record_tree / SCHEMA_PATH).read_text(encoding="utf-8"))
     schema["retired"] = [{"path": UNTRACKED_FILE, "superseded_by": "docs/capabilities.md"}]
     (record_tree / SCHEMA_PATH).write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    replace_once(record_tree, "docs/conventions.md", "ground  owner ruling 2026-08-04", f"ground  owner ruling 2026-08-04, {UNTRACKED_DIRECTORY}/, {TRACKED_SPEC}")
+    replace_once(record_tree, "docs/conventions.md", "why     memory drifts", f"why     memory drifts, {UNTRACKED_DIRECTORY}/, {TRACKED_SPEC}")
     (record_tree / TRACKED_SPEC).parent.mkdir(parents=True, exist_ok=True)
     (record_tree / TRACKED_SPEC).write_text("# notes\n", encoding="utf-8")
     commit_tree(record_tree, "cite paths")
@@ -418,8 +418,7 @@ def test_a_linked_worktrees_check_never_resolves_a_tracked_path_against_the_root
     (worktree / TRACKED_SPEC).unlink()
     findings = check_findings(worktree)
     assert findings == [
-        f"FAIL  docs/conventions.md:8  ground names '{TRACKED_SPEC}', which is not a committed path",
-        f"FAIL  docs/conventions.md:8  points at '{TRACKED_SPEC}', which does not exist",
+        f"FAIL  docs/conventions.md:9  points at '{TRACKED_SPEC}', which does not exist",
     ]
     assert check_findings(tree_citing_untracked_paths) == []
 
