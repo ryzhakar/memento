@@ -73,7 +73,7 @@ kinds:
     aging: >
       Over budget, oldest entries move whole and unedited into
       docs/orchestration_log/archive/architecture_log-<first date>--<last
-      date>.md, which joins the retired list.
+      date>.md.
     format: >
       `## YYYY-MM-DD — Title`, or `## YYYY-MM-DD → YYYY-MM-DD — Title` for
       multi-day change, then fields in order: required always, others when

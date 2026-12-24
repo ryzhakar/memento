@@ -13,13 +13,16 @@ from memento.journal_shapes import (
     ROUTED_EVENT_KINDS,
     ACTOR_FIELD,
     CLOSE_HEADING,
+    ENTRY_HEADING,
     FAILURE_EVENT,
     MINUTE_FIELD,
     QUOTED_LINE_WIDTH,
+    WHAT_FIELD,
     close_label_width_shortfall,
     close_labels_disagreement,
     event_fields_of_kind,
-    failure_labels_disagreement,
+    failure_shape,
+    failure_unsoundness,
     parse_close_block,
     parse_event_line,
     parse_failure_entry,
@@ -98,26 +101,36 @@ def check_close_blocks(corpus: Corpus) -> Iterator[Finding]:
         yield from close_block_findings(corpus, path)
 
 
+def unpointed_titles(titles: list[str], events_text: str) -> list[str]:
+    """The failure titles no failure line of the span's events file names."""
+    pointed = [fields[WHAT_FIELD] for line in events_text.splitlines() if (fields := event_fields_of_kind(line, FAILURE_EVENT)) is not None]
+    return [title for title in titles if not any(title in what for what in pointed)]
+
+
 def check_failures(corpus: Corpus) -> Iterator[Finding]:
-    """Fail a schema whose failure labels differ from FailureEntry's, entries off the failure shape, and failure files outnumbering their events file's failure lines."""
-    disagreement = failure_labels_disagreement(corpus.schema)
-    if disagreement is not None:
-        yield fail(SCHEMA_HOME, disagreement)
+    """Fail a schema whose failure labels cannot open a paragraph, entries off the failure shape, and failure files outnumbering their events file's failure lines."""
+    unsound = failure_unsoundness(corpus.schema)
+    if unsound is not None:
+        yield fail(SCHEMA_HOME, unsound)
+        return
+    shape = failure_shape(corpus.schema)
     for path in written_after_ratification(corpus, "failures*.md"):
         entries = list(split_entries(corpus.text(path)))
         for line_number, header, body in entries:
             try:
-                parse_failure_entry(header, body)
+                parse_failure_entry(header, body, shape)
             except Refusal as unreadable:
                 yield fail(f"{path}:{line_number}", str(unreadable))
         span = span_of(corpus.schema, FAILURE_KIND, path)
         if span is None:
             continue
         events_file = span_path(corpus.schema, EVENTS_KIND, span)
-        events_lines = corpus.text(events_file).splitlines() if corpus.exists(events_file) else []
-        pointers = sum(event_fields_of_kind(line, FAILURE_EVENT) is not None for line in events_lines)
+        events_text = corpus.text(events_file) if corpus.exists(events_file) else ""
+        pointers = sum(event_fields_of_kind(line, FAILURE_EVENT) is not None for line in events_text.splitlines())
         if pointers < len(entries):
-            yield fail(path, f"{len(entries)} entries but {pointers} failure lines in {events_file}")
+            unpointed = unpointed_titles([header.removeprefix(ENTRY_HEADING) for _number, header, _body in entries], events_text)
+            named = f"; no failure line names: {'; '.join(unpointed)}" if unpointed else ""
+            yield fail(path, f"{len(entries)} entries but {pointers} failure lines in {events_file}{named}")
 
 
 def check_spans_closed_in_digest(corpus: Corpus) -> Iterator[Finding]:

@@ -29,11 +29,12 @@ from memento.journal_shapes import (
     SPAN_EVENT,
     CloseBlock,
     EventLine,
-    FailureEntry,
     Paragraph,
     close_label_width_shortfall,
     close_labels_disagreement,
-    failure_labels_disagreement,
+    failure_entry,
+    failure_shape,
+    failure_unsoundness,
     state_overrun,
 )
 from memento.journal_spans import (
@@ -487,12 +488,12 @@ def refuse_repeated_title(failures_file: str, failures_text: str | None, title: 
         raise Refusal(f"failure '{title}' is already in {failures_file}")
 
 
-def add_failure(environment: Environment, title: str, what_happened: str, mechanism: str, correction: str, wanted: Span | None) -> list[tuple[str, str]]:
+def add_failure(environment: Environment, title: str, texts: Sequence[str], wanted: Span | None) -> list[tuple[str, str]]:
     """Append a failure entry to the open span's failures file and its failure line to its events file, in one act."""
     root = environment.store.root
     schema = agreeing_schema(root)
-    refuse_disagreement(failure_labels_disagreement(schema))
-    entry = construct(FailureEntry, title=title, what_happened=what_happened, mechanism=mechanism, correction=correction)
+    refuse_disagreement(failure_unsoundness(schema))
+    entry = failure_entry(failure_shape(schema), title, texts)
     span = open_span_events(root, schema, wanted).span
     with span_transaction(environment.store, schema, span) as act:
         _span, events_file, events_text = open_span_events(root, schema, span)
@@ -511,27 +512,26 @@ def add_failure(environment: Environment, title: str, what_happened: str, mechan
 @failure_group.command(
     "add",
     help=(
-        "Append a failure entry '## <title>' with its 'What happened:', 'Mechanism:' and 'Correction:' paragraphs to "
+        "Append a failure entry '## <title>' with one paragraph per label the schema's failure kind declares (What happened, Mechanism and "
+        "Correction in the shipped one), given in the labels' order, to "
         "the open span's failures file (the failure home, <span date>/failures.md or <span date>/failures-<suffix>.md, created under a "
         "'# <span date> — failures' title when absent) and '<minute> | self | failure | <title>' to its events file, in "
         "one act. Reads .claude/memento.yaml, the events file and the failures file; prints '<path>: <line>' per line "
-        "written. Refuses: a part that is empty, more than one line, or starting with a blank; a title already in the "
+        "written. Refuses: more or fewer paragraphs than labels, naming the labels; a part that is empty, more than one line, or starting with a blank; a title already in the "
         "failures file; a --span or MEMENTO_SPAN off the '<date>[-<suffix>]' shape, naming no events file, or naming a closed span; no open span; "
         "several open spans and neither --span nor MEMENTO_SPAN; a clock behind the events file's last line; the main span in a linked worktree "
-        "(a suffixed span writes there); a file whose working copy edits a line HEAD holds; a schema whose structure or "
-        "failure labels memento does not know."
+        "(a suffixed span writes there); a file whose working copy edits a line HEAD holds; a schema whose structure "
+        "memento does not know or whose failure labels cannot open a paragraph."
     ),
 )
 def add_failure_entry(
     ctx: typer.Context,
     title: str = typer.Argument(..., help="The failure's title, one line."),
-    what_happened: str = typer.Argument(..., help="What happened, one line."),
-    mechanism: str = typer.Argument(..., help="The mechanism behind it, one line."),
-    correction: str = typer.Argument(..., help="The correction, one line."),
+    paragraphs: list[str] = typer.Argument(..., help="One line per failure label, in the schema's order: what happened, the mechanism, the correction."),
     span: str | None = span_option(),
     quiet: bool = quiet_option(),
 ) -> None:
     """Append a failure entry and its events line."""
     with refusals_reported():
-        written = add_failure(ctx.obj, title, what_happened, mechanism, correction, named_span(span))
+        written = add_failure(ctx.obj, title, paragraphs, named_span(span))
     announce(NEWLINE.join(line for path, text in written for line in written_lines(path, text)), quiet)

@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from memento import Environment
 from memento.__main__ import CHECKS, app
 from memento.findings import split_entries
-from memento.journal_shapes import CLOSE_HEADING, entry_text, parse_close_block, parse_event_line, parse_failure_entry
+from memento.journal_shapes import CLOSE_HEADING, entry_text, failure_shape, parse_close_block, parse_event_line, parse_failure_entry
 from memento.schema import KNOWN_EVENT_ROUTES
 from memento.git import git_exit_status
 from memento.store import Store
@@ -320,12 +320,11 @@ def test_a_schema_renaming_a_close_label_fails_the_structure_agreement(record_tr
     ) in check_findings(record_tree)
 
 
-def test_a_schema_renaming_a_failure_label_fails_the_structure_agreement(record_tree: Path) -> None:
-    rewrite_schema(record_tree, "failure", "entry_labels", ["What happened", "Cause", "Correction"])
-    assert (
-        f"FAIL  {SCHEMA_PATH}  schema declares failure entry_labels ['What happened', 'Cause', 'Correction']; "
-        "memento knows ['What happened', 'Mechanism', 'Correction']; amend the module with the schema"
-    ) in check_findings(record_tree)
+def test_a_failure_entry_takes_the_labels_the_schema_declares(record_tree: Path) -> None:
+    rewrite_schema(record_tree, "failure", "entry_labels", ["What happened", "Cause"])
+    result = run_memento(record_tree, "failure", "add", "A title", "it broke", "a typo", now=FIXED_NOW)
+    assert result.exit_code == 0, result.stderr
+    assert "What happened: it broke\n" in result.stdout and "Cause: a typo" in result.stdout
 
 
 def test_a_close_block_with_a_blank_line_between_its_fields_does_not_render_back(record_tree: Path) -> None:
@@ -382,7 +381,7 @@ def test_every_written_events_line_close_block_and_failure_entry_renders_back_to
     assert all((lines, closes, failures))
     assert [line for line in lines if parse_event_line(line).render() != line] == []
     assert [header for _n, header, body in closes if parse_close_block(header, body, label_width).render(label_width) != entry_text(header, body)] == []
-    assert [header for _n, header, body in failures if parse_failure_entry(header, body).render() != entry_text(header, body)] == []
+    assert [header for _n, header, body in failures if parse_failure_entry(header, body, failure_shape(fixture_schema())).render() != entry_text(header, body)] == []
 
 
 def commit_recipes_at(root: Path, author_date: str) -> None:
@@ -492,12 +491,9 @@ def test_closing_under_a_schema_whose_close_labels_differ_is_refused(record_tree
     assert_refused_landing_nothing(record_tree, message, "digest", "close", "s", "o", "n", now=FIXED_NOW)
 
 
-def test_a_failure_under_a_schema_whose_failure_labels_differ_is_refused(record_tree: Path) -> None:
-    rewrite_schema(record_tree, "failure", "entry_labels", ["What happened", "Cause", "Correction"])
-    message = (
-        "schema declares failure entry_labels ['What happened', 'Cause', 'Correction']; "
-        "memento knows ['What happened', 'Mechanism', 'Correction']; amend the module with the schema"
-    )
+def test_a_failure_with_a_paragraph_more_than_the_labels_is_refused(record_tree: Path) -> None:
+    rewrite_schema(record_tree, "failure", "entry_labels", ["What happened", "Cause"])
+    message = "3 paragraphs given; the schema's failure kind takes 2: What happened, Cause"
     assert_refused_landing_nothing(record_tree, message, "failure", "add", *FAILURE_PARTS, now=FIXED_NOW)
 
 
@@ -584,7 +580,7 @@ def test_closing_under_a_close_label_width_as_wide_as_the_longest_close_label_la
 
 def test_a_decision_whose_what_holds_the_failure_kind_does_not_stand_for_a_failure_line(record_tree: Path) -> None:
     replace_once(record_tree, CLOSED_DAY_EVENTS, "| self | failure | A fixture failure", "| self | decision | x | failure | y")
-    assert check_findings(record_tree) == [f"FAIL  {CLOSED_FAILURES}  1 entries but 0 failure lines in {CLOSED_DAY_EVENTS}"]
+    assert check_findings(record_tree) == [f"FAIL  {CLOSED_FAILURES}  1 entries but 0 failure lines in {CLOSED_DAY_EVENTS}; no failure line names: A fixture failure"]
 
 
 def test_the_kinds_an_events_line_may_carry_are_the_schemas_event_routes() -> None:

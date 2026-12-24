@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from memento.changelog import EntryShapeError, parse_entry_text, parse_raw_entry, split_log
+from memento.changelog import ChangeShape, EntryShapeError, change_shape, parse_entry_text, parse_raw_entry, split_log
 from tests.conftest import FIXTURES, commit_tree, fixture_schema, git, replace_once, run_memento
 
 SAMPLE_LOG = FIXTURES / "change_log.md"
@@ -84,7 +84,7 @@ def sample_last_entry_text() -> str:
     """The sample log's last entry, rendered exactly as it stands (trailing_blank_lines == 0, since nothing follows it)."""
     text = SAMPLE_LOG.read_text(encoding="utf-8")
     _prefix, raws = split_log(text)
-    entry = parse_raw_entry(raws[-1], spec())
+    entry = parse_raw_entry(raws[-1], shape())
     assert entry.trailing_blank_lines == 0
     return entry.render(width=spec()["label_width"])
 
@@ -168,11 +168,64 @@ def test_age_refuses_a_moved_entry_that_does_not_parse(record_tree: Path) -> Non
     assert log_text(record_tree) == before
 
 
-def test_add_refuses_a_start_before_the_last_entrys(record_tree: Path) -> None:
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-01-01", title="Too early", merged=head_sha(record_tree))
+def test_add_puts_a_late_entry_at_its_date(record_tree: Path) -> None:
+    add_second_entry(record_tree)
+    for start, title in (("2026-05-01", "Late"), ("2026-01-01", "Earliest")):
+        result = run_memento(record_tree, "change", "add", str(write_entry_yaml(record_tree.parent, start=start, title=title, merged=head_sha(record_tree))))
+        assert result.exit_code == 0, result.stderr
+    assert re.findall(r"(?m)^## (.*)$", log_text(record_tree)) == ["2026-01-01 — Earliest", "2026-04-09 — The frozen base changes", "2026-05-01 — Late", "2026-09-30 — Second"]
+    assert "\n\n\n" not in log_text(record_tree)
+    assert run_memento(record_tree, "check").exit_code == 0
+
+
+def declare_change(root: Path, **keys: object) -> None:
+    """Set keys of the change kind in the tree's schema."""
+    path = root / ".claude/memento.yaml"
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+    schema["kinds"]["change"].update(keys)
+    path.write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+WITH_ROLLBACK = ["KIND", "FROM → TO", "WHY", "ROLLBACK", "INVALIDATES", "EVIDENCE", "SUPERSEDED-BY"]
+
+
+def test_a_field_the_schema_declares_is_written_checked_and_set(record_tree: Path) -> None:
+    declare_change(record_tree, fields=WITH_ROLLBACK, uncapped_fields=["INVALIDATES", "ROLLBACK"])
+    long_rollback = " ".join(["undo"] * 400)
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="A server change", merged=head_sha(record_tree), rollback=long_rollback)
+    result = run_memento(record_tree, "change", "add", str(entry_path))
+    assert result.exit_code == 0, result.stderr
+    assert f"WHY:           the old shape was weak\nROLLBACK:      {long_rollback}\nINVALIDATES:   nothing\n" in log_text(record_tree)
+    assert run_memento(record_tree, "change", "set", "2026-09-30", "ROLLBACK", "undo it").exit_code == 0
+    assert "ROLLBACK:      undo it\n" in log_text(record_tree)
+    assert run_memento(record_tree, "check").exit_code == 0
+
+
+def test_add_takes_an_entry_without_a_merge_only_where_the_schema_says_so(record_tree: Path) -> None:
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="On a server")
+    refused = run_memento(record_tree, "change", "add", str(entry_path))
+    assert refused.exit_code == 1
+    assert "refused: merged is missing" in refused.stderr
+    declare_change(record_tree, merged="optional")
+    assert run_memento(record_tree, "change", "add", str(entry_path)).exit_code == 0
+
+
+def test_add_names_every_fault_of_the_entry_file_at_once(record_tree: Path) -> None:
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="Faulty", why=None, invalidates=3, note="x")
     result = run_memento(record_tree, "change", "add", str(entry_path))
     assert result.exit_code == 1
-    assert "refused: start 2026-01-01 is before the last entry's start 2026-04-09" in result.stderr
+    for fault in ("merged is missing", "note is no key of an entry", "why is missing", "invalidates is neither text nor a list of lines"):
+        assert fault in result.stderr
+
+
+def test_add_takes_a_merge_that_only_a_remotes_main_holds(record_tree: Path) -> None:
+    git(record_tree, "checkout", "-q", "-b", "work")
+    git(record_tree, "commit", "-q", "--allow-empty", "-m", "merged elsewhere")
+    sha = head_sha(record_tree)
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="Merged on origin", merged=sha)
+    assert f"{sha} is not on main" in run_memento(record_tree, "change", "add", str(entry_path)).stderr
+    git(record_tree, "update-ref", "refs/remotes/origin/main", sha)
+    assert run_memento(record_tree, "change", "add", str(entry_path)).exit_code == 0
 
 
 def test_add_refuses_a_start_after_today(record_tree: Path) -> None:
@@ -304,7 +357,7 @@ def test_add_refuses_an_entry_file_with_a_key_that_is_not_text(record_tree: Path
     [
         ("add", "does not read"),
         ("supersede", "zero or several matching entries"),
-        ("age", "already exist"),
+        ("age", "a moved entry that does not parse"),
         ("repair", "holds no FAIL of the change-log check"),
         ("repair", "a merged sha that git does not know as an ancestor of the project's main branch"),
         ("set", "a merged sha that git does not know as an ancestor of the project's main branch"),
@@ -483,7 +536,7 @@ def test_age_moves_the_oldest_entries_and_conserves_every_byte(record_tree: Path
     new_log_text = log_path.read_text(encoding="utf-8")
     assert archived_text == first_entry_block
     assert archived_text + new_log_text.removeprefix("# Architecture Log\n\n") == text_with_both_entries.removeprefix("# Architecture Log\n\n")
-    assert "- path: docs/orchestration_log/archive/architecture_log-2026-04-09--2026-04-09.md" in result.stdout
+    assert result.stdout == f"{archive_path}\n"
 
 
 def test_age_refuses_when_already_under_budget(record_tree: Path) -> None:
@@ -530,14 +583,16 @@ def test_age_with_a_pending_entry_refuses_an_entry_add_would_refuse(record_tree:
     assert log_text(record_tree) == before
 
 
-def test_age_refuses_when_the_archive_file_exists(record_tree: Path) -> None:
-    archive_dir = record_tree / "docs/orchestration_log/archive"
-    archive_dir.mkdir(parents=True, exist_ok=True)
-    (archive_dir / "architecture_log-2026-04-09--2026-04-09.md").write_text("already here\n", encoding="utf-8")
-    set_change_budget(record_tree, 1)
+def test_age_adds_to_an_archive_file_that_exists(record_tree: Path) -> None:
+    add_second_entry(record_tree)
+    text = log_text(record_tree)
+    archive = record_tree / "docs/orchestration_log/archive/architecture_log-2026-04-09--2026-04-09.md"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    archive.write_text("## 2026-04-09 — Archived before\n", encoding="utf-8")
+    set_change_budget(record_tree, round(len(text[text.index("## 2026-09-30"):].split()) * fixture_schema()["token_estimate"]["tokens_per_word"]) + 10)
     result = run_memento(record_tree, "change", "age")
-    assert result.exit_code == 1
-    assert "already exists" in result.stderr
+    assert (result.exit_code, result.stdout) == (0, "docs/orchestration_log/archive/architecture_log-2026-04-09--2026-04-09.md\n")
+    assert archive.read_text(encoding="utf-8").startswith("## 2026-04-09 — Archived before\n\n## 2026-04-09 — The frozen base changes\nKIND:")
 
 
 def test_age_refuses_a_candidate_fail_when_no_rung_fits_the_budget(record_tree: Path) -> None:
@@ -547,12 +602,12 @@ def test_age_refuses_a_candidate_fail_when_no_rung_fits_the_budget(record_tree: 
     assert "over the change budget of 1" in result.stderr
 
 
-def test_a_change_verb_refuses_a_schema_declaring_a_change_field_memento_does_not_know(record_tree: Path) -> None:
-    replace_once(record_tree, ".claude/memento.yaml", "    - SUPERSEDED-BY\n", "    - SUPERSEDED-BY\n    - NOTE\n")
+def test_a_change_verb_refuses_a_schema_whose_fields_cannot_shape_an_entry(record_tree: Path) -> None:
+    replace_once(record_tree, ".claude/memento.yaml", "    - SUPERSEDED-BY\n", "    - SUPERSEDED-BY\n    - Note\n")
     before = log_text(record_tree)
     result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — replaced outright")
     assert result.exit_code == 1
-    assert "refused: schema declares change fields" in result.stderr
+    assert "refused: the schema's change kind declares Note; a field is capital letters" in result.stderr
     assert log_text(record_tree) == before
 
 
@@ -655,17 +710,9 @@ def entry_text(body_lines: list[str], *, header: str = "## 2026-04-09 — Title"
     return header, body_lines
 
 
-def parse_kwargs() -> dict:
-    """The schema-derived keyword arguments parse_entry_text takes, from the fixture change spec."""
-    change_spec = spec()
-    return {
-        "width": change_spec["label_width"],
-        "fields": change_spec["fields"],
-        "required_fields": change_spec["required_fields"],
-        "one_line_fields": change_spec["one_line_fields"],
-        "kind_values": change_spec["kind_values"],
-        "word_cap": change_spec["word_cap"],
-    }
+def shape() -> ChangeShape:
+    """The entry shape the fixture change spec declares."""
+    return change_shape(spec())
 
 
 VALID_BODY = [
@@ -678,61 +725,61 @@ VALID_BODY = [
 
 def test_parse_entry_text_round_trips_a_clean_entry() -> None:
     header, body = entry_text(VALID_BODY)
-    entry = parse_entry_text(header, body, **parse_kwargs())
-    assert entry.render(width=parse_kwargs()["width"]) == header + "\n" + "\n".join(body) + "\n"
+    entry = parse_entry_text(header, body, shape())
+    assert entry.render(width=shape().width) == header + "\n" + "\n".join(body) + "\n"
 
 
 def test_parse_entry_text_fails_a_bad_header() -> None:
     with pytest.raises(EntryShapeError, match="header is not"):
-        parse_entry_text("## not a header", VALID_BODY, **parse_kwargs())
+        parse_entry_text("## not a header", VALID_BODY, shape())
 
 
 def test_parse_entry_text_fails_a_duplicate_field() -> None:
     body = [*VALID_BODY, "KIND:          runnable"]
     with pytest.raises(EntryShapeError, match="KIND appears twice"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_fails_an_unknown_field() -> None:
     body = ["KIND:          computed", "BOGUS:         text", "FROM → TO:     old → new", "WHY:           reasons", "INVALIDATES:   nothing"]
     with pytest.raises(EntryShapeError, match="unknown field BOGUS"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_fails_text_before_the_first_field() -> None:
     body = ["stray text", *VALID_BODY]
     with pytest.raises(EntryShapeError, match="text before the first field"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_fails_an_under_indented_continuation() -> None:
     body = ["INVALIDATES:   a long line", "          under-indented"]
     with pytest.raises(EntryShapeError, match="continuation not indented to column 15"):
-        parse_entry_text("## 2026-04-09 — Title", body, **parse_kwargs())
+        parse_entry_text("## 2026-04-09 — Title", body, shape())
 
 
 def test_parse_entry_text_fails_a_blank_line_between_fields() -> None:
     body = ["KIND:          computed", "", "FROM → TO:     old → new", "WHY:           reasons", "INVALIDATES:   nothing"]
     with pytest.raises(EntryShapeError, match="a blank line separates KIND from FROM → TO"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_fails_a_missing_required_field() -> None:
     body = ["KIND:          computed", "FROM → TO:     old → new", "WHY:           reasons"]
     with pytest.raises(EntryShapeError, match="missing required field\\(s\\): INVALIDATES"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_fails_fields_out_of_order() -> None:
     body = ["WHY:           reasons", "KIND:          computed", "FROM → TO:     old → new", "INVALIDATES:   nothing"]
     with pytest.raises(EntryShapeError, match="fields out of order"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_fails_a_bad_kind_value() -> None:
     body = ["KIND:          sideways", "FROM → TO:     old → new", "WHY:           reasons", "INVALIDATES:   nothing"]
     with pytest.raises(EntryShapeError, match="KIND 'sideways' is not one of"):
-        parse_entry_text(*entry_text(body), **parse_kwargs())
+        parse_entry_text(*entry_text(body), shape())
 
 
 def test_parse_entry_text_keeps_a_blank_paragraph_break_inside_invalidates() -> None:
@@ -744,21 +791,21 @@ def test_parse_entry_text_keeps_a_blank_paragraph_break_inside_invalidates() -> 
         "",
         "               second paragraph",
     ]
-    entry = parse_entry_text(*entry_text(body), **parse_kwargs())
-    assert entry.invalidates == "first paragraph\n\nsecond paragraph"
+    entry = parse_entry_text(*entry_text(body), shape())
+    assert entry.fields["INVALIDATES"] == "first paragraph\n\nsecond paragraph"
     assert entry.render(width=15) == "## 2026-04-09 — Title\n" + "\n".join(body) + "\n"
 
 
 def test_parse_entry_text_keeps_a_leading_blank_line_after_the_header() -> None:
     header, body = entry_text(["", *VALID_BODY])
-    entry = parse_entry_text(header, body, **parse_kwargs())
+    entry = parse_entry_text(header, body, shape())
     assert entry.leading_blank_lines == 1
     assert entry.render(width=15) == header + "\n" + "\n".join(body) + "\n"
 
 
 def test_parse_entry_text_keeps_several_trailing_blank_lines() -> None:
     header, body = entry_text([*VALID_BODY, "", ""])
-    entry = parse_entry_text(header, body, **parse_kwargs())
+    entry = parse_entry_text(header, body, shape())
     assert entry.trailing_blank_lines == 2
     assert entry.render(width=15) == header + "\n" + "\n".join(body) + "\n"
 
@@ -766,16 +813,13 @@ def test_parse_entry_text_keeps_several_trailing_blank_lines() -> None:
 def test_the_sample_change_log_round_trips_through_changeentry() -> None:
     text = SAMPLE_LOG.read_text(encoding="utf-8")
     prefix, raws = split_log(text)
-    entries = [parse_raw_entry(raw, spec()) for raw in raws]
+    entries = [parse_raw_entry(raw, shape()) for raw in raws]
     assert prefix + "".join(entry.render(width=spec()["label_width"]) for entry in entries) == text
 
 
-def test_a_schema_dropping_a_change_field_fails_the_structure_agreement(record_tree: Path) -> None:
-    replace_once(record_tree, ".claude/memento.yaml", "    - SUPERSEDED-BY\n", "")
-    result = run_memento(record_tree, "check")
-    assert result.exit_code == 1
-    assert "schema declares change fields" in result.stdout
-    assert "amend the module with the schema" in result.stdout
+def test_a_schema_requiring_a_change_field_it_does_not_declare_fails_the_check(record_tree: Path) -> None:
+    declare_change(record_tree, required_fields=["KIND", "RISK"])
+    assert "FAIL  .claude/memento.yaml  the change kind requires RISK, which it does not declare\n" in run_memento(record_tree, "check").stdout
 
 
 def test_an_entry_dated_before_its_predecessor_fails_the_check(record_tree: Path) -> None:
@@ -910,16 +954,16 @@ def test_add_refuses_an_entry_key_the_entry_does_not_take(record_tree: Path) -> 
     before = log_text(record_tree)
     result = run_memento(record_tree, "change", "add", str(entry_path))
     assert result.exit_code == 1
-    assert "refused: model: " in result.stderr
+    assert "refused: model is no key of an entry" in result.stderr
     assert log_text(record_tree) == before
 
 
 def test_add_refuses_an_entry_value_the_entry_does_not_take(record_tree: Path) -> None:
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="Valued", merged=head_sha(record_tree), invalidates="nothing")
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="Valued", merged=head_sha(record_tree), invalidates=3)
     before = log_text(record_tree)
     result = run_memento(record_tree, "change", "add", str(entry_path))
     assert result.exit_code == 1
-    assert "refused: invalidates: " in result.stderr
+    assert "refused: invalidates is neither text nor a list of lines" in result.stderr
     assert log_text(record_tree) == before
 
 
@@ -929,7 +973,7 @@ def test_repair_refuses_an_entry_key_the_entry_does_not_take(record_tree: Path) 
     before = log_text(record_tree)
     result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
     assert result.exit_code == 1
-    assert "refused: model: " in result.stderr
+    assert "refused: model is no key of an entry" in result.stderr
     assert log_text(record_tree) == before
 
 
@@ -1064,8 +1108,8 @@ def test_setting_every_field_of_every_sample_entry_to_its_own_value_leaves_the_l
     (record_tree / "docs/architecture_log.md").write_text(real_text, encoding="utf-8")
     _prefix, raws = split_log(real_text)
     for raw in raws:
-        entry = parse_raw_entry(raw, spec())
-        for label, value in entry.present_fields().items():
+        entry = parse_raw_entry(raw, shape())
+        for label, value in entry.fields.items():
             result = run_memento(record_tree, "change", "set", raw.splitlines()[0].removeprefix("## "), label, value)
             assert result.exit_code == 0, result.stderr
     assert log_text(record_tree) == real_text

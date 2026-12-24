@@ -6,12 +6,17 @@ from pathlib import Path
 import pytest
 import yaml
 
-from memento.living import DIRECTIVE_LABELS, DIRECTIVE_REQUIRED_LABELS, DIRECTIVE_WIDTH, RESULT_COLUMNS
-from tests.conftest import FIXED_NOW, FIXTURES, build_record_tree, commit_all, git, replace_once, run_memento
+from memento.living import DIRECTIVE_WIDTH
+from tests.conftest import FIXED_NOW, FIXTURES, build_record_tree, commit_all, fixture_schema, git, replace_once, run_memento
 
 RULE_YAML = "rule.yaml"
 ABSENT = object()
 ROW_YAML = "row.yaml"
+
+
+def results_columns() -> list[str]:
+    """The columns the fixture schema declares for the results table."""
+    return fixture_schema()["kinds"]["results"]["columns"]
 
 
 def write_yaml(root: Path, name: str, data: dict) -> str:
@@ -162,12 +167,12 @@ def test_directive_add_refuses_a_label_the_rule_does_not_have(record_tree: Path)
         RULE_YAML,
         {"id": "new-rule", "heading": "pipeline code", "when": "x", "do": "y", "ground": "owner ruling 2026-08-04", "whn": "x"},
     )
-    assert_refused(record_tree, "label 'whn' is not a rule label", "directive", "add", rule)
+    assert_refused(record_tree, "label 'whn' is not a rule label; the labels are: when, do, never, why, ground, except", "directive", "add", rule)
 
 
 def test_directive_add_names_a_misspelt_label_before_the_label_it_leaves_missing(record_tree: Path) -> None:
     rule = write_yaml(record_tree, RULE_YAML, {"id": "new-rule", "heading": "pipeline code", "whn": "x", "do": "y", "ground": "owner ruling 2026-08-04"})
-    assert_refused(record_tree, "label 'whn' is not a rule label", "directive", "add", rule)
+    assert_refused(record_tree, "label 'whn' is not a rule label; the labels are: when, do, never, why, ground, except", "directive", "add", rule)
 
 
 @pytest.mark.parametrize(("label", "value"), [("when", 5), ("when", None), ("when", ["x"]), ("never", 5)])
@@ -188,7 +193,7 @@ def test_directive_add_help_names_the_label_value_refusal(record_tree: Path) -> 
 def test_directive_add_help_names_the_unknown_label_and_non_text_refusals(record_tree: Path) -> None:
     result = run_memento(record_tree, "directive", "add", "--help")
     help_text = " ".join(result.stdout.split())
-    assert "a label that is not a rule label" in help_text
+    assert "a label the schema's labels do not name" in help_text
     assert "a label value that is not text" in help_text
 
 
@@ -272,17 +277,58 @@ def test_directive_drop_refuses_a_rule_still_cited(record_tree: Path) -> None:
     assert (record_tree / "docs/conventions.md").read_bytes() == before
 
 
-def test_directive_labels_match_the_schemas(record_tree: Path) -> None:
-    assert list(DIRECTIVE_LABELS) == ["when", "do", "never", "why", "ground", "except"]
-    assert list(DIRECTIVE_REQUIRED_LABELS) == ["when", "do", "ground"]
+def declare(root: Path, kind: str, **keys: object) -> None:
+    """Set keys of one kind in the tree's schema."""
+    path = root / ".claude/memento.yaml"
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+    schema["kinds"][kind].update(keys)
+    path.write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def test_a_schema_dropping_a_directive_label_fails_the_structure_agreement(record_tree: Path) -> None:
-    replace_once(record_tree, ".claude/memento.yaml", "    - except\n", "")
+UNGROUNDED = {"labels": ["when", "do", "never", "why", "except"], "required_labels": ["when", "do", "never", "why"]}
+UNGROUNDED_RULE = {"id": "ask-first", "heading": "commit & merge", "when": "pushing", "do": "ask", "never": "push unasked", "why": "the owner said so"}
+
+
+def test_a_schema_without_a_ground_label_takes_rules_without_grounds(record_tree: Path) -> None:
+    declare(record_tree, "directive", **UNGROUNDED)
+    before = run_memento(record_tree, "check").stdout
+    assert "schema" not in before
+    run_memento(record_tree, "directive", "drop", "measure-first")
+    result = run_memento(record_tree, "directive", "add", write_yaml(record_tree, RULE_YAML, UNGROUNDED_RULE))
+    assert (result.exit_code, result.stdout) == (0, "docs/conventions.md: ask-first\n")
+    text = (record_tree / "docs/conventions.md").read_text(encoding="utf-8")
+    assert "### ask-first\nwhen    pushing\ndo      ask\nnever   push unasked\nwhy     the owner said so\n" in text
+    assert run_memento(record_tree, "check").exit_code == 0
+
+
+def test_a_label_the_schema_requires_is_refused_when_missing(record_tree: Path) -> None:
+    declare(record_tree, "directive", **UNGROUNDED)
+    rule = write_yaml(record_tree, RULE_YAML, {key: value for key, value in UNGROUNDED_RULE.items() if key != "why"})
+    assert_refused(record_tree, "label 'why' is missing", "directive", "add", rule)
+
+
+def test_a_label_the_schema_does_not_declare_is_refused(record_tree: Path) -> None:
+    declare(record_tree, "directive", **UNGROUNDED)
+    rule = write_yaml(record_tree, RULE_YAML, {**UNGROUNDED_RULE, "ground": "owner ruling 2026-08-04"})
+    assert_refused(record_tree, "label 'ground' is not a rule label; the labels are: when, do, never, why, except", "directive", "add", rule)
+
+
+@pytest.mark.parametrize(
+    ("keys", "problem"),
+    [
+        ({"required_labels": ["when", "do", "reason"]}, "requires reason, which it does not declare"),
+        ({"labels": ["when", "do", "do", "ground"], "required_labels": ["when"]}, "declares do twice"),
+        ({"labels": ["when", "do", "ground", "counterexample"], "required_labels": ["when"]}, "declares counterexample, which leaves no blank within the label width 8"),
+        ({"labels": [], "required_labels": []}, "declares no labels"),
+    ],
+)
+def test_labels_that_cannot_shape_a_rule_fail_the_schema(record_tree: Path, keys: dict, problem: str) -> None:
+    declare(record_tree, "directive", **keys)
     result = run_memento(record_tree, "check")
     assert result.exit_code == 1
-    assert "memento's DirectiveRule knows" in result.stdout
-    assert "amend the module with the schema" in result.stdout
+    assert f"FAIL  .claude/memento.yaml  the directive kind {problem}\n" in result.stdout
+    refused = run_memento(record_tree, "directive", "drop", "measure-first")
+    assert f"refused: the schema's directive kind {problem}" in refused.stderr
 
 
 def test_a_rule_with_a_blank_label_value_fails_the_conventions(record_tree: Path) -> None:
@@ -312,7 +358,7 @@ def test_the_sample_conventions_file_is_byte_equal_after_replacing_every_rule_wi
     environment = Environment(store=Store(root=record_tree, replace_file=os.replace), now=lambda: FIXED_NOW, checks=(), run_git=git_exit_status)
     _, blocks = directive_blocks(real_text)
     for _number, rule_id, rule_lines in blocks:
-        body, problems = labelled_lines(rule_lines, DIRECTIVE_WIDTH)
+        body, problems = labelled_lines(rule_lines, DIRECTIVE_WIDTH, tuple(fixture_schema()["kinds"]["directive"]["labels"]))
         assert problems == []
         assert body is not None
         text = (record_tree / "docs/conventions.md").read_text(encoding="utf-8")
@@ -390,7 +436,7 @@ def test_results_add_refuses_a_cell_spanning_two_lines(record_tree: Path) -> Non
 
 def test_results_add_refuses_a_column_the_table_does_not_have(record_tree: Path) -> None:
     row = write_yaml(record_tree, ROW_YAML, row_data(x="y"))
-    assert_refused(record_tree, "column 'x' is not a results column", "results", "add", row)
+    assert_refused(record_tree, f"column 'x' is not a results column; the columns are: {COLUMNS_NAMED}", "results", "add", row)
 
 
 def test_results_add_refuses_a_cell_that_is_not_text(record_tree: Path) -> None:
@@ -526,12 +572,19 @@ def test_results_drop_refuses_no_such_row(record_tree: Path) -> None:
     assert_refused(record_tree, "no row in docs/results.md carries key ('nope', 'nowhere')", "results", "drop", "nope", "nowhere")
 
 
-def test_a_schema_dropping_a_results_column_fails_the_structure_agreement(record_tree: Path) -> None:
-    replace_once(record_tree, ".claude/memento.yaml", "    - date\n", "")
-    result = run_memento(record_tree, "check")
-    assert result.exit_code == 1
-    assert "memento's ResultRow knows" in result.stdout
-    assert "amend the module with the schema" in result.stdout
+def test_a_schema_with_its_own_results_columns_shapes_the_table(record_tree: Path) -> None:
+    declare(record_tree, "results", columns=["model", "score", "date"])
+    (record_tree / "docs/results.md").write_text("# Results\n\n| model | score | date |\n|---|---|---|\n| first | 0.5 | 2026-09-01 |\n", encoding="utf-8")
+    assert run_memento(record_tree, "check").exit_code == 0
+    row = write_yaml(record_tree, ROW_YAML, {"model": "second", "score": "0.7", "date": "2026-09-02"})
+    result = run_memento(record_tree, "results", "add", row)
+    assert (result.exit_code, result.stdout) == (0, "docs/results.md: (second)\n")
+    assert_refused_beginning(record_tree, "the change adds 1 FAIL", "results", "add", row)
+    assert_refused(record_tree, "2 key cells given; a row of docs/results.md is named by model", "results", "drop", "first", "x")
+    assert run_memento(record_tree, "results", "set", "second", "score", "0.8").exit_code == 0
+    assert "| second | 0.8 | 2026-09-02 |" in (record_tree / "docs/results.md").read_text(encoding="utf-8")
+    assert run_memento(record_tree, "results", "drop", "first").exit_code == 0
+    assert "first" not in (record_tree / "docs/results.md").read_text(encoding="utf-8")
 
 
 def test_two_rows_sharing_a_key_fail_the_results_table(record_tree: Path) -> None:
@@ -557,23 +610,6 @@ def test_a_results_row_with_an_unreal_date_fails_the_results_table(record_tree: 
     assert (result.exit_code, result.stdout) == (1, "FAIL  docs/results.md:5  date cell '2026-10-32' is not a real date\nrecords: 1 FAIL, 0 WARN\n")
 
 
-def test_results_columns_match_the_schema(record_tree: Path) -> None:
-    assert list(RESULT_COLUMNS) == [
-        "approach",
-        "world",
-        "labels",
-        "folds",
-        "R@P95/fold",
-        "P@R10/fold",
-        "P@R30/fold",
-        "P@R50/fold",
-        "bar",
-        "run",
-        "verdict",
-        "date",
-    ]
-
-
 def test_the_sample_results_file_is_byte_equal_after_replacing_every_row_with_itself(record_tree: Path) -> None:
     import os
 
@@ -590,7 +626,7 @@ def test_the_sample_results_file_is_byte_equal_after_replacing_every_row_with_it
     data_rows = [line for line in real_text.splitlines() if line.startswith("|")][2:]
     for line in data_rows:
         cells = [cell.strip() for cell in line.strip("|").split("|")]
-        row_path = write_yaml(record_tree, ROW_YAML, dict(zip(RESULT_COLUMNS, cells, strict=True)))
+        row_path = write_yaml(record_tree, ROW_YAML, dict(zip(results_columns(), cells, strict=True)))
         results_replace(environment, row_path)
     assert (record_tree / "docs/results.md").read_text(encoding="utf-8") == real_text
 
@@ -744,9 +780,8 @@ def test_results_set_changes_one_column_of_the_row_in_place(record_tree: Path, c
     before = (record_tree / RESULTS_FILE).read_text(encoding="utf-8").splitlines()
     result = run_memento(record_tree, "results", "set", "contender", "contender", column, value)
     cells = ["contender"] * 11 + ["2026-10-01"]
-    cells[list(RESULT_COLUMNS).index(column)] = value
-    key = (cells[0], cells[1])
-    assert (result.exit_code, result.stdout) == (0, f"{RESULTS_FILE}: {key}\n")
+    cells[list(results_columns()).index(column)] = value
+    assert (result.exit_code, result.stdout) == (0, f"{RESULTS_FILE}: ({cells[0]}, {cells[1]})\n")
     after = (record_tree / RESULTS_FILE).read_text(encoding="utf-8").splitlines()
     assert after[:-1] == before[:-1]
     assert after[-1] == "| " + " | ".join(cells) + " |"
@@ -757,8 +792,8 @@ def test_results_set_changes_one_column_of_the_row_in_place(record_tree: Path, c
 def test_results_set_writes_the_bytes_results_replace_writes_for_the_whole_row(record_tree: Path, tmp_path: Path, column: str, value: str) -> None:
     other = build_record_tree(tmp_path / "other")
     cells = ["contender"] * 11 + ["2026-10-01"]
-    cells[list(RESULT_COLUMNS).index(column)] = value
-    row = write_yaml(other, ROW_YAML, dict(zip(RESULT_COLUMNS, cells, strict=True)))
+    cells[list(results_columns()).index(column)] = value
+    row = write_yaml(other, ROW_YAML, dict(zip(results_columns(), cells, strict=True)))
     assert run_memento(other, "results", "replace", row).exit_code == 0
     assert run_memento(record_tree, "results", "set", "contender", "contender", column, value).exit_code == 0
     assert (record_tree / RESULTS_FILE).read_bytes() == (other / RESULTS_FILE).read_bytes()
@@ -770,7 +805,7 @@ def test_setting_every_column_of_every_sample_row_to_its_own_value_leaves_the_fi
     git(record_tree, "add", RESULTS_FILE)
     git(record_tree, "commit", "-q", "-m", "fixture sample results")
     for line in [line for line in real_text.splitlines() if line.startswith("|")][2:]:
-        cells = dict(zip(RESULT_COLUMNS, [cell.strip() for cell in line.strip("|").split("|")], strict=True))
+        cells = dict(zip(results_columns(), [cell.strip() for cell in line.strip("|").split("|")], strict=True))
         for column, value in cells.items():
             result = run_memento(record_tree, "results", "set", cells["approach"], cells["world"], column, value)
             assert result.exit_code == 0, result.stderr
@@ -864,7 +899,7 @@ def test_setting_every_label_of_every_sample_rule_to_its_own_value_leaves_the_fi
     real_text = sample_conventions(record_tree)
     _headings, blocks = directive_blocks(real_text)
     for _number, rule_id, rule_lines in blocks:
-        body, problems = labelled_lines(rule_lines, DIRECTIVE_WIDTH)
+        body, problems = labelled_lines(rule_lines, DIRECTIVE_WIDTH, tuple(fixture_schema()["kinds"]["directive"]["labels"]))
         assert (body is None, problems) == (False, [])
         for label, (_line, value) in body.items():
             result = run_memento(record_tree, "directive", "set", rule_id, label, value)

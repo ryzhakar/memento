@@ -1,7 +1,8 @@
 """The journal's record shapes: events lines, HEAD fields, close blocks, failure entries and paragraphs, each parsed and rendered."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Literal, get_args
 
@@ -11,7 +12,8 @@ from memento import Refusal, construct
 from memento.actor import Actor, parse_actor
 from memento.clock import MINUTE_FORMAT, minute
 from memento.findings import MINUTE
-from memento.schema import AMEND_TOGETHER, Schema
+from memento.schema import AMEND_TOGETHER, FAILURE_KIND, Schema
+from memento.shapes import Shape
 
 
 RoutedKind = Literal["span-event", "failure", "change"]
@@ -28,10 +30,8 @@ VISIBLE_START = re.compile(r"\S")
 NEWLINE = "\n"
 ENTRY_HEADING = "## "
 CLOSE_LABELS = ("HEAD", "state", "open", "next")
-FAILURE_LABELS = ("What happened", "Mechanism", "Correction")
 HEAD_LABEL, STATE_LABEL, OPEN_LABEL, NEXT_LABEL = CLOSE_LABELS
 LONGEST_CLOSE_LABEL = max(CLOSE_LABELS, key=len)
-WHAT_HAPPENED_LABEL, MECHANISM_LABEL, CORRECTION_LABEL = FAILURE_LABELS
 LABEL_MARK = ":"
 PARAGRAPH_STRIDE = 2
 CLEAN_TREE = "clean"
@@ -150,19 +150,43 @@ class CloseBlock(BaseModel):
         return f"{CLOSE_HEADING}{CLOSE_STAMP_SEPARATOR}{minute(self.at)}\n\n" + NEWLINE.join(lines) + NEWLINE
 
 
-class FailureEntry(BaseModel):
-    """One diagnosed failure: its title and its three labelled paragraphs."""
+@dataclass(frozen=True)
+class FailureEntry:
+    """One diagnosed failure: its title and one paragraph per label the schema's failure kind declares, in its order."""
 
-    model_config = FROZEN
-    title: Annotated[str, AfterValidator(visible_single_line("title"))]
-    what_happened: Annotated[str, AfterValidator(visible_single_line(WHAT_HAPPENED_LABEL))]
-    mechanism: Annotated[str, AfterValidator(visible_single_line(MECHANISM_LABEL))]
-    correction: Annotated[str, AfterValidator(visible_single_line(CORRECTION_LABEL))]
+    title: str
+    paragraphs: Mapping[str, str]
 
     def render(self) -> str:
         """The entry as a failures file holds it."""
-        paragraphs = zip(FAILURE_LABELS, (self.what_happened, self.mechanism, self.correction), strict=True)
-        return f"{ENTRY_HEADING}{self.title}\n" + "".join(f"\n{label}{LABEL_MARK} {text}\n" for label, text in paragraphs)
+        return f"{ENTRY_HEADING}{self.title}\n" + "".join(f"\n{label}{LABEL_MARK} {text}\n" for label, text in self.paragraphs.items())
+
+
+def failure_shape(schema: Schema) -> Shape:
+    """The labels a failure entry's paragraphs open with, every one required, as the schema's failure kind declares them."""
+    labels = tuple(schema["kinds"][FAILURE_KIND]["entry_labels"])
+    return Shape("label", "failure", labels, labels)
+
+
+def failure_unsoundness(schema: Schema) -> str | None:
+    """Why the schema's failure labels cannot open an entry's paragraphs, or None."""
+    shape = failure_shape(schema)
+    problem = shape.unsoundness()
+    if problem is None and any(LABEL_MARK in label or label != label.strip() or "\n" in label for label in shape.names):
+        problem = f"declares a label holding '{LABEL_MARK}', a line break or an outer blank"
+    return None if problem is None else f"the schema's failure kind {problem}"
+
+
+def failure_entry(shape: Shape, title: str, texts: Sequence[str]) -> FailureEntry:
+    """The failure entry a title and one text per label make, refusing a wrong count and a part that is not one visible line."""
+    if len(texts) != len(shape.names):
+        raise Refusal(f"{len(texts)} paragraphs given; the schema's failure kind takes {len(shape.names)}: {', '.join(shape.names)}")
+    try:
+        visible_single_line("title")(title)
+        paragraphs = {label: visible_single_line(label)(text) for label, text in zip(shape.names, texts, strict=True)}
+    except ValueError as unfit:
+        raise Refusal(str(unfit)) from unfit
+    return FailureEntry(title=title, paragraphs=paragraphs)
 
 
 class Paragraph(BaseModel):
@@ -268,22 +292,17 @@ def labelled_text(label: str, paragraph: str) -> str:
     return after_label.removeprefix(" ")
 
 
-def parse_failure_entry(header: str, body: list[str]) -> FailureEntry:
-    """The failure a failures file entry records, refused unless it is exactly three paragraphs opening with the labels in order."""
+def parse_failure_entry(header: str, body: list[str], shape: Shape) -> FailureEntry:
+    """The failure a failures file entry records, refused unless it is exactly one paragraph per label, opening with the labels in order."""
+    labels = shape.names
     paragraphs = failure_paragraphs(body)
-    openings = [label for paragraph in paragraphs for label in FAILURE_LABELS if paragraph.startswith(f"{label}{LABEL_MARK}")]
-    if openings != list(FAILURE_LABELS):
-        raise Refusal(f"paragraphs open {openings}, not {list(FAILURE_LABELS)}")
-    if len(paragraphs) != len(FAILURE_LABELS):
-        raise Refusal(f"{len(paragraphs)} paragraphs, not {len(FAILURE_LABELS)}")
-    what_happened, mechanism, correction = (labelled_text(label, paragraph) for label, paragraph in zip(FAILURE_LABELS, paragraphs, strict=True))
-    return construct(
-        FailureEntry,
-        title=header.removeprefix(ENTRY_HEADING),
-        what_happened=what_happened,
-        mechanism=mechanism,
-        correction=correction,
-    )
+    openings = [label for paragraph in paragraphs for label in labels if paragraph.startswith(f"{label}{LABEL_MARK}")]
+    if openings != list(labels):
+        raise Refusal(f"paragraphs open {openings}, not {list(labels)}")
+    if len(paragraphs) != len(labels):
+        raise Refusal(f"{len(paragraphs)} paragraphs, not {len(labels)}")
+    texts = [labelled_text(label, paragraph) for label, paragraph in zip(labels, paragraphs, strict=True)]
+    return failure_entry(shape, header.removeprefix(ENTRY_HEADING), texts)
 
 
 def entry_text(header: str, body: list[str]) -> str:
@@ -310,14 +329,6 @@ def close_label_width_shortfall(schema: Schema) -> str | None:
     width = schema["kinds"]["digest"]["close_label_width"]
     if width < len(LONGEST_CLOSE_LABEL):
         return f"schema declares digest close_label_width {width}, narrower than the close label '{LONGEST_CLOSE_LABEL}'"
-    return None
-
-
-def failure_labels_disagreement(schema: Schema) -> str | None:
-    """The structure-agreement message when the schema's failure entry labels differ from FailureEntry's, or None."""
-    declared = list(schema["kinds"]["failure"]["entry_labels"])
-    if declared != list(FAILURE_LABELS):
-        return f"schema declares failure entry_labels {declared}; memento knows {list(FAILURE_LABELS)}; {AMEND_TOGETHER}"
     return None
 
 

@@ -2,43 +2,43 @@
 
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import typer
 import yaml
-from pydantic import BaseModel, ConfigDict, ValidationError
 
-from memento import Environment, Refusal, announce, construct, known_name, quiet_option, refusals_reported
+from memento import Environment, Refusal, announce, known_name, quiet_option, refusals_reported
 from memento.candidate import refuse_new_failures
 from memento.findings import DATE, FAIL, Corpus, Finding, fail, split_entries
-from memento.git import git_exit_status
+from memento.git import git_exit_status, git_output
 from memento.pointers import home_of
 from memento.project import (
     change_log_archive_path,
     change_log_mention,
     change_log_pointer,
     change_log_pointer_form,
-    home_of_kind,
     project_of,
 )
-from memento.schema import AMEND_TOGETHER, SCHEMA_HOME, Schema, agreeing_schema, load_corpus
+from memento.schema import SCHEMA_HOME, Schema, agreeing_schema, load_corpus
+from memento.shapes import Shape
 
 change_group = typer.Typer(no_args_is_help=True, help="The change log: add an entry, supersede one, set one of its fields, repair one that fails the check, age the oldest out.")
 
 ENTRY_HEADER = re.compile(rf"^## (?P<start>{DATE})(?: → (?P<end>{DATE}))? — (?P<title>\S.*)$")
 FIELD_LABEL = re.compile(r"^(?P<label>[A-Z][A-Z →-]*[A-Z]):(?P<pad> *)")
-NEVER_COMPRESSED_FIELD = "INVALIDATES"
 KIND_FIELD = "KIND"
+SUPERSEDED_BY_FIELD = "SUPERSEDED-BY"
+UNCAPPED_BY_DEFAULT = "INVALIDATES"
 ENTRY_DATE = re.compile(rf"(?m)^## ({DATE})")
 ENTRY_DATE_FIELD = re.compile(rf"(?m)^\w+: (?P<text>{DATE})$")
 
-FIELD_LABELS: tuple[str, ...] = ("KIND", "FROM → TO", "WHY", "INVALIDATES", "EVIDENCE", "SUPERSEDED-BY")
-MERGED_FIELD = "merged"
-SETTABLE_FIELDS: tuple[str, ...] = (*FIELD_LABELS, MERGED_FIELD)
-FIELD_ATTRS: tuple[str, ...] = ("kind", "from_to", "why", "invalidates", "evidence", "superseded_by")
-ATTR_FOR_LABEL: dict[str, str] = dict(zip(FIELD_LABELS, FIELD_ATTRS))
+START_KEY, END_KEY, TITLE_KEY, MERGED_KEY = "start", "end", "title", "merged"
+FRAME_KEYS = (START_KEY, END_KEY, TITLE_KEY, MERGED_KEY)
+MERGED_OPTIONAL = "optional"
+MERGED_REQUIRED = "required"
 CANONICAL_LEADING_BLANK_LINES = 0
 CANONICAL_TRAILING_BLANK_LINES = 1
 CANONICAL_FINAL_TRAILING_BLANK_LINES = 0
@@ -54,19 +54,14 @@ class EntryShapeError(Refusal):
         self.message = message
 
 
-class ChangeEntry(BaseModel):
-    """One `## ` entry of the change log: its header, its fields, and the blank lines framing it."""
+@dataclass(frozen=True)
+class ChangeEntry:
+    """One `## ` entry of the change log: its header, its fields by label in the schema's order, and the blank lines framing it."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     start: date
     end: date | None
     title: str
-    kind: str
-    from_to: str
-    why: str
-    invalidates: str
-    evidence: str | None
-    superseded_by: str | None
+    fields: Mapping[str, str]
     leading_blank_lines: int
     trailing_blank_lines: int
 
@@ -75,14 +70,10 @@ class ChangeEntry(BaseModel):
         span = f"{self.start.isoformat()} → {self.end.isoformat()}" if self.end else self.start.isoformat()
         return f"## {span} — {self.title}"
 
-    def present_fields(self) -> dict[str, str]:
-        """This entry's field values, by schema label, omitting the ones it carries as None."""
-        return {label: value for label in FIELD_LABELS if (value := getattr(self, ATTR_FOR_LABEL[label])) is not None}
-
     def render(self, *, width: int) -> str:
         """The exact text this entry occupies in the change log, header through its trailing blank lines."""
         lines = [self.header_text(), *([""] * self.leading_blank_lines)]
-        for label, value in self.present_fields().items():
+        for label, value in self.fields.items():
             value_lines = value.split("\n")
             lines.append(f"{label}:".ljust(width) + value_lines[0])
             lines += [line if not line else " " * width + line for line in value_lines[1:]]
@@ -90,19 +81,63 @@ class ChangeEntry(BaseModel):
         return "\n".join(lines) + "\n"
 
 
-class NewEntryInput(BaseModel):
-    """The structured fields `change add` reads from its entry.yaml file."""
+@dataclass(frozen=True)
+class ChangeShape:
+    """The fields the schema's change kind declares and what each may hold: the label width, the one-line fields, the fields outside the word cap, KIND's values, and whether an entry must name its merged commit."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
-    start: date
-    end: date | None
-    title: str
-    kind: str
-    from_to: str
-    why: str
-    invalidates: list[str]
-    evidence: str | None = None
+    fields: Shape
+    width: int
+    one_line: tuple[str, ...]
+    uncapped: tuple[str, ...]
+    kind_values: tuple[str, ...]
+    word_cap: int
     merged: str
+
+    def key_labels(self) -> dict[str, str]:
+        """Each field's label by the key an entry file gives it under."""
+        return {field_key(label): label for label in self.fields.names}
+
+    def ordered(self, fields: Mapping[str, str]) -> dict[str, str]:
+        """Field values put in the schema's order."""
+        return {label: fields[label] for label in self.fields.names if label in fields}
+
+    def unsoundness(self) -> str | None:
+        """Why the declared fields cannot shape an entry, or None."""
+        problem = self.fields.unsoundness(self.width - 1)
+        if problem:
+            return problem
+        misspelled = [label for label in self.fields.names if not FIELD_LABEL.fullmatch(f"{label}:")]
+        if misspelled:
+            return f"declares {', '.join(misspelled)}; a field is capital letters, with spaces, hyphens or → between them"
+        keys = [field_key(label) for label in self.fields.names]
+        if len({*keys, *FRAME_KEYS}) != len(keys) + len(FRAME_KEYS):
+            return f"declares fields an entry file cannot tell apart by key: {', '.join(keys)}; {', '.join(FRAME_KEYS)} are the entry's own"
+        strange = [label for label in (*self.one_line, *self.uncapped) if label not in self.fields.names]
+        if strange:
+            return f"names {', '.join(strange)} in one_line_fields or uncapped_fields, which it does not declare"
+        if self.merged not in (MERGED_REQUIRED, MERGED_OPTIONAL):
+            return f"says merged: {self.merged}, neither {MERGED_REQUIRED} nor {MERGED_OPTIONAL}"
+        return None
+
+
+def field_key(label: str) -> str:
+    """The key an entry file gives a field under: its label lowercased, every run of other characters an underscore."""
+    return re.sub(r"[^a-z]+", "_", label.lower())
+
+
+def change_shape(spec: Mapping[str, Any]) -> ChangeShape:
+    """The entry shape the schema's change kind declares; uncapped_fields defaults to INVALIDATES where that field stands, merged to required."""
+    names = tuple(spec["fields"])
+    default_uncapped = [label for label in names if label == UNCAPPED_BY_DEFAULT]
+    return ChangeShape(
+        fields=Shape("field", "change", names, tuple(spec["required_fields"])),
+        width=spec["label_width"],
+        one_line=tuple(spec.get("one_line_fields", ())),
+        uncapped=tuple(spec.get("uncapped_fields", default_uncapped)),
+        kind_values=tuple(spec["kind_values"]) if KIND_FIELD in names else (),
+        word_cap=spec["word_cap"],
+        merged=spec.get("merged", MERGED_REQUIRED),
+    )
 
 
 def count_words(text: str) -> int:
@@ -110,41 +145,22 @@ def count_words(text: str) -> int:
     return len(text.replace("\n", " ").split())
 
 
-def fields_structure_disagreement(spec: Mapping[str, Any]) -> str | None:
-    """The structure-agreement message when the schema's change fields differ from what ChangeEntry knows, or None."""
-    declared = tuple(spec["fields"])
-    if declared != FIELD_LABELS:
-        return f"schema declares change fields {list(declared)}; memento knows {list(FIELD_LABELS)}; {AMEND_TOGETHER}"
-    return None
-
-
-def validate_entry_fields(
-    *,
-    header_words: int,
-    fields_present: Mapping[str, str],
-    order: Sequence[str],
-    fields: Sequence[str],
-    required_fields: Sequence[str],
-    one_line_fields: Sequence[str],
-    kind_values: Sequence[str],
-    word_cap: int,
-) -> None:
-    """Raise for a missing required field, fields out of order, a bad KIND value, a one-line field spanning lines, or an over-cap entry."""
-    missing = [name for name in required_fields if name not in fields_present]
+def entry_problems(shape: ChangeShape, header_words: int, fields: Mapping[str, str]) -> list[str]:
+    """Everything the schema refuses in an entry's fields: a missing required one, a KIND outside its values, a one-line field spanning lines, too many words."""
+    problems = []
+    missing = shape.fields.missing(fields)
     if missing:
-        raise EntryShapeError(0, f"missing required field(s): {', '.join(missing)}")
-    if list(order) != sorted(order, key=fields.index):
-        raise EntryShapeError(0, f"fields out of order: {' / '.join(order)}")
-    kind_value = fields_present.get(KIND_FIELD, "")
-    if kind_value not in kind_values:
-        raise EntryShapeError(0, f"KIND '{kind_value}' is not one of {list(kind_values)}")
-    for name in one_line_fields:
-        value = fields_present.get(name)
-        if value is not None and "\n" in value:
-            raise EntryShapeError(0, f"{name} spans {value.count(chr(10)) + 1} lines; it takes one")
-    words = header_words + sum(count_words(value) for name, value in fields_present.items() if name != NEVER_COMPRESSED_FIELD)
-    if words > word_cap:
-        raise EntryShapeError(0, f"{words} words outside INVALIDATES, over {word_cap}")
+        problems.append(f"missing required field(s): {', '.join(missing)}")
+    if KIND_FIELD in fields and fields[KIND_FIELD] not in shape.kind_values:
+        problems.append(f"{KIND_FIELD} '{fields[KIND_FIELD]}' is not one of {list(shape.kind_values)}")
+    for label in shape.one_line:
+        if "\n" in fields.get(label, ""):
+            problems.append(f"{label} spans {fields[label].count(chr(10)) + 1} lines; it takes one")
+    words = header_words + sum(count_words(value) for label, value in fields.items() if label not in shape.uncapped)
+    if words > shape.word_cap:
+        outside = f" outside {', '.join(shape.uncapped)}" if shape.uncapped else ""
+        problems.append(f"{words} words{outside}, over {shape.word_cap}")
+    return problems
 
 
 def calendar_date(text: str) -> date:
@@ -155,23 +171,13 @@ def calendar_date(text: str) -> date:
         raise EntryShapeError(0, f"{text} is not a calendar date") from invalid
 
 
-def parse_entry_text(
-    header: str,
-    body: Sequence[str],
-    *,
-    width: int,
-    fields: Sequence[str],
-    required_fields: Sequence[str],
-    one_line_fields: Sequence[str],
-    kind_values: Sequence[str],
-    word_cap: int,
-) -> ChangeEntry:
+def parse_entry_text(header: str, body: Sequence[str], shape: ChangeShape) -> ChangeEntry:
     """Build a ChangeEntry from one `## ` entry's header and body lines, raising EntryShapeError on any shape violation."""
-    shape = ENTRY_HEADER.match(header)
-    if not shape:
+    heading = ENTRY_HEADER.match(header)
+    if not heading:
         raise EntryShapeError(0, "header is not '## YYYY-MM-DD — Title' or '## YYYY-MM-DD → YYYY-MM-DD — Title'")
+    width, names = shape.width, shape.fields.names
     current: str | None = None
-    order: list[str] = []
     blocks: dict[str, list[str]] = {}
     pending_blanks = 0
     leading_blank_lines = 0
@@ -180,7 +186,7 @@ def parse_entry_text(
             pending_blanks += 1
             continue
         label = FIELD_LABEL.match(line)
-        if label and label["label"] in fields:
+        if label and label["label"] in names:
             name = label["label"]
             if len(name) + 1 + len(label["pad"]) != width:
                 raise EntryShapeError(offset, f"{name} label is not padded to column {width}")
@@ -191,7 +197,6 @@ def parse_entry_text(
             elif pending_blanks:
                 raise EntryShapeError(offset, f"a blank line separates {current} from {name}")
             pending_blanks = 0
-            order.append(name)
             blocks[name] = [line[width:]]
             current = name
         elif label and label["pad"]:
@@ -203,28 +208,17 @@ def parse_entry_text(
                 raise EntryShapeError(offset, f"continuation not indented to column {width}")
             blocks[current] += [""] * pending_blanks + [line[width:]]
             pending_blanks = 0
-    fields_present = {name: "\n".join(lines) for name, lines in blocks.items()}
-    validate_entry_fields(
-        header_words=len(header.split()),
-        fields_present=fields_present,
-        order=order,
+    fields = {name: "\n".join(lines) for name, lines in blocks.items()}
+    problems = entry_problems(shape, len(header.split()), fields)
+    if list(fields) != list(shape.ordered(fields)):
+        problems.append(f"fields out of order: {' / '.join(fields)}")
+    if problems:
+        raise EntryShapeError(0, "; ".join(problems))
+    return ChangeEntry(
+        start=calendar_date(heading["start"]),
+        end=calendar_date(heading["end"]) if heading["end"] else None,
+        title=heading["title"],
         fields=fields,
-        required_fields=required_fields,
-        one_line_fields=one_line_fields,
-        kind_values=kind_values,
-        word_cap=word_cap,
-    )
-    return construct(
-        ChangeEntry,
-        start=calendar_date(shape["start"]),
-        end=calendar_date(shape["end"]) if shape["end"] else None,
-        title=shape["title"],
-        kind=fields_present[KIND_FIELD],
-        from_to=fields_present["FROM → TO"],
-        why=fields_present["WHY"],
-        invalidates=fields_present[NEVER_COMPRESSED_FIELD],
-        evidence=fields_present.get("EVIDENCE"),
-        superseded_by=fields_present.get("SUPERSEDED-BY"),
         leading_blank_lines=leading_blank_lines,
         trailing_blank_lines=pending_blanks,
     )
@@ -250,19 +244,10 @@ def entry_header(raw: str) -> re.Match[str] | None:
     return ENTRY_HEADER.match(header_line(raw))
 
 
-def parse_raw_entry(raw: str, spec: Mapping[str, Any]) -> ChangeEntry:
+def parse_raw_entry(raw: str, shape: ChangeShape) -> ChangeEntry:
     """The ChangeEntry one raw entry holds, raising EntryShapeError on any shape violation."""
     header, *body = raw.splitlines()
-    return parse_entry_text(
-        header,
-        body,
-        width=spec["label_width"],
-        fields=spec["fields"],
-        required_fields=spec["required_fields"],
-        one_line_fields=spec["one_line_fields"],
-        kind_values=spec["kind_values"],
-        word_cap=spec["word_cap"],
-    )
+    return parse_entry_text(header, body, shape)
 
 
 def matching_index(raws: Sequence[str], target: date, title_prefix: str) -> int:
@@ -284,40 +269,11 @@ def estimate_tokens(text: str, tokens_per_word: float) -> int:
     return round(len(text.split()) * tokens_per_word)
 
 
-def new_entry(data: NewEntryInput) -> ChangeEntry:
-    """A canonically formatted ChangeEntry for a just-added record: no blank line before it, one after."""
-    return construct(
-        ChangeEntry,
-        start=data.start,
-        end=data.end,
-        title=data.title,
-        kind=data.kind,
-        from_to=data.from_to,
-        why=data.why,
-        invalidates="\n".join(data.invalidates),
-        evidence=data.evidence,
-        superseded_by=None,
-        leading_blank_lines=CANONICAL_LEADING_BLANK_LINES,
-        trailing_blank_lines=CANONICAL_FINAL_TRAILING_BLANK_LINES,
-    )
-
-
-def refuse_entry_shape(entry: ChangeEntry, spec: Mapping[str, Any]) -> None:
-    """Refuse an entry whose fields break the schema's change shape, as a CLI-facing Refusal."""
-    fields_present = entry.present_fields()
-    try:
-        validate_entry_fields(
-            header_words=len(entry.header_text().split()),
-            fields_present=fields_present,
-            order=list(fields_present),
-            fields=spec["fields"],
-            required_fields=spec["required_fields"],
-            one_line_fields=spec["one_line_fields"],
-            kind_values=spec["kind_values"],
-            word_cap=spec["word_cap"],
-        )
-    except EntryShapeError as error:
-        raise Refusal(error.message) from error
+def refuse_entry_shape(entry: ChangeEntry, shape: ChangeShape) -> None:
+    """Refuse an entry whose fields break the schema's change shape, naming every break."""
+    problems = entry_problems(shape, len(entry.header_text().split()), entry.fields)
+    if problems:
+        raise Refusal("; ".join(problems))
 
 
 def refuse_future_date(label: str, value: date | None, today: date) -> None:
@@ -326,29 +282,35 @@ def refuse_future_date(label: str, value: date | None, today: date) -> None:
         raise Refusal(f"{label} {value.isoformat()} is after today ({today.isoformat()})")
 
 
+def main_branches(root: Path, main_branch: str) -> list[str]:
+    """The refs a merge may stand on: the local main branch, then each remote's copy of it as last fetched."""
+    return [main_branch, *git_output(root, "for-each-ref", "--format=%(refname)", f"refs/remotes/*/{main_branch}").splitlines()]
+
+
 def refuse_unmerged_sha(root: Path, schema: Schema, sha: str) -> None:
-    """Refuse a `merged` sha that git does not know as an ancestor of the project's main branch."""
+    """Refuse a `merged` sha that git knows as an ancestor of neither the project's main branch nor a remote's copy of it."""
     main_branch = project_of(schema).main_branch
-    if git_exit_status(root, "merge-base", "--is-ancestor", sha, main_branch).returncode != 0:
+    if not any(git_exit_status(root, "merge-base", "--is-ancestor", sha, branch).returncode == 0 for branch in main_branches(root, main_branch)):
         raise Refusal(f"{sha} is not on {main_branch}; an entry is written after its change is merged")
 
 
-def change_spec(environment: Environment) -> tuple[Path, Schema, Mapping[str, Any]]:
-    """The root, the schema, and the change kind's own spec, refusing when the schema's change fields disagree with ChangeEntry's."""
+def change_spec(environment: Environment) -> tuple[Path, Schema, str, ChangeShape]:
+    """The root, the schema, the change log's home, and the entry shape its kind declares, refusing one that cannot shape an entry."""
     root = environment.store.root
     schema = agreeing_schema(root)
     spec = schema["kinds"]["change"]
-    disagreement = fields_structure_disagreement(spec)
-    if disagreement:
-        raise Refusal(disagreement)
-    return root, schema, spec
+    shape = change_shape(spec)
+    unsound = shape.unsoundness()
+    if unsound:
+        raise Refusal(f"the schema's change kind {unsound}")
+    return root, schema, spec["home"], shape
 
 
 def with_closing_seam(entry: ChangeEntry) -> ChangeEntry:
     """The entry with the house's one-blank-line seam, now that it is no longer the log's last."""
     if entry.trailing_blank_lines:
         return entry
-    return entry.model_copy(update={"trailing_blank_lines": CANONICAL_TRAILING_BLANK_LINES})
+    return replace(entry, trailing_blank_lines=CANONICAL_TRAILING_BLANK_LINES)
 
 
 def read_entry_yaml(entry_path: Path) -> dict[str, Any]:
@@ -376,11 +338,74 @@ def read_entry_yaml(entry_path: Path) -> dict[str, Any]:
     return raw
 
 
-def refuse_quoted_date(label: str, value: object) -> None:
-    """Refuse a start or end the YAML carries as text, after checking that the text names a calendar date."""
+def date_problem(key: str, value: object) -> str | None:
+    """Why an entry file's start or end is no date, or None when it is one."""
     if isinstance(value, str):
-        calendar_date(value)
-        raise Refusal(f"{label} {value} is quoted; write it unquoted as a YAML date")
+        try:
+            calendar_date(value)
+        except EntryShapeError as error:
+            return error.message
+        return f"{key} {value} is quoted; write it unquoted as a YAML date"
+    if not isinstance(value, date) or isinstance(value, datetime):
+        return f"{key} is not a YAML date, YYYY-MM-DD"
+    return None
+
+
+def field_text(value: object) -> str | None:
+    """The text an entry file gives a field, a list of lines joined and closing line breaks dropped, or None when it is neither text nor lines."""
+    if isinstance(value, list) and all(isinstance(line, str) for line in value):
+        value = "\n".join(value)
+    return value.rstrip("\n") if isinstance(value, str) else None
+
+
+def input_problems(raw: Mapping[str, Any], shape: ChangeShape) -> list[str]:
+    """Everything wrong with an entry file's keys and values, before the entry they build is weighed."""
+    labels = shape.key_labels()
+    problems = [START_KEY + " is missing"] if raw.get(START_KEY) is None else []
+    dates = [date_problem(key, raw[key]) for key in (START_KEY, END_KEY) if raw.get(key) is not None]
+    problems = [*(problem for problem in dates if problem), *problems]
+    title = raw.get(TITLE_KEY)
+    if not isinstance(title, str) or not title.strip() or title.splitlines() != [title]:
+        problems.append(f"{TITLE_KEY} is not one line of text")
+    if raw.get(MERGED_KEY) is None and shape.merged == MERGED_REQUIRED:
+        problems.append(f"{MERGED_KEY} is missing: the sha on the main branch that holds the change (a schema whose change kind says 'merged: {MERGED_OPTIONAL}' takes an entry without one)")
+    elif raw.get(MERGED_KEY) is not None and not isinstance(raw[MERGED_KEY], str):
+        problems.append(f"{MERGED_KEY} is not one sha as text; quote a sha of digits alone")
+    unknown = [key for key in raw if key not in labels and key not in FRAME_KEYS]
+    if unknown:
+        problems.append(f"{', '.join(unknown)} is no key of an entry; the keys are: {', '.join((*FRAME_KEYS, *labels))}")
+    for key, label in labels.items():
+        if raw.get(key) is None:
+            if label in shape.fields.required:
+                problems.append(f"{key} is missing")
+            continue
+        text = field_text(raw[key])
+        if text is None:
+            problems.append(f"{key} is neither text nor a list of lines")
+        elif not text.strip():
+            problems.append(f"{key} is empty")
+    return problems
+
+
+def entry_of_file(raw: Mapping[str, Any], shape: ChangeShape) -> ChangeEntry:
+    """The canonically formatted entry an entry file describes, no blank line around it, refused naming every problem its keys and values hold."""
+    problems = input_problems(raw, shape)
+    if problems:
+        raise Refusal("; ".join(problems))
+    return ChangeEntry(
+        start=raw[START_KEY],
+        end=raw.get(END_KEY),
+        title=raw[TITLE_KEY],
+        fields={label: text for key, label in shape.key_labels().items() if (text := field_text(raw.get(key))) is not None},
+        leading_blank_lines=CANONICAL_LEADING_BLANK_LINES,
+        trailing_blank_lines=CANONICAL_FINAL_TRAILING_BLANK_LINES,
+    )
+
+
+def refuse_unproven_merge(root: Path, schema: Schema, raw: Mapping[str, Any]) -> None:
+    """Refuse an entry file whose merged sha, when it names one, is not on the project's main branch."""
+    if raw.get(MERGED_KEY) is not None:
+        refuse_unmerged_sha(root, schema, raw[MERGED_KEY])
 
 
 def replaced(raws: Sequence[str], index: int, text: str) -> str:
@@ -388,44 +413,46 @@ def replaced(raws: Sequence[str], index: int, text: str) -> str:
     return "".join([*raws[:index], text, *raws[index + 1 :]])
 
 
-def entry_input(raw: Mapping[str, Any]) -> NewEntryInput:
-    """The NewEntryInput a mapping holds, refusing a key or value the entry does not take, naming it."""
-    try:
-        return NewEntryInput.model_validate(raw)
-    except ValidationError as invalid:
-        first = invalid.errors()[0]
-        location = ".".join(str(part) for part in first["loc"])
-        raise Refusal(f"{location}: {first['msg']}" if location else first["msg"]) from invalid
-
-
-def pending_entry(environment: Environment, entry_path: Path, raws: Sequence[str]) -> ChangeEntry:
+def pending_entry(environment: Environment, entry_path: Path) -> ChangeEntry:
     """The entry entry_path's YAML builds, refused on every ground 'change add' refuses it before the candidate check."""
-    root, schema, spec = change_spec(environment)
+    root, schema, _path, shape = change_spec(environment)
     raw = read_entry_yaml(entry_path)
-    refuse_quoted_date("start", raw.get("start"))
-    refuse_quoted_date("end", raw.get("end"))
-    data = entry_input(raw)
-    entry = new_entry(data)
-    refuse_entry_shape(entry, spec)
-    last = parse_raw_entry(raws[-1], spec) if raws else None
-    if last is not None and entry.start < last.start:
-        raise Refusal(f"start {entry.start.isoformat()} is before the last entry's start {last.start.isoformat()}; entries run oldest first")
+    if shape.key_labels().get(field_key(SUPERSEDED_BY_FIELD)) and raw.get(field_key(SUPERSEDED_BY_FIELD)) is not None:
+        raise Refusal(f"{field_key(SUPERSEDED_BY_FIELD)} is written by 'memento change supersede', once a later entry stands")
+    entry = entry_of_file(raw, shape)
+    refuse_entry_shape(entry, shape)
     today = environment.now().date()
-    refuse_future_date("start", entry.start, today)
-    refuse_future_date("end", entry.end, today)
-    refuse_unmerged_sha(root, schema, data.merged)
+    refuse_future_date(START_KEY, entry.start, today)
+    refuse_future_date(END_KEY, entry.end, today)
+    refuse_unproven_merge(root, schema, raw)
     return entry
 
 
+def place_by_start(raws: Sequence[str], start: date) -> int:
+    """Where an entry starting at start goes in a log that runs oldest start first: after the last entry starting no later."""
+    place = len(raws)
+    while place:
+        heading = entry_header(raws[place - 1])
+        if heading is None:
+            raise Refusal(f"'{header_line(raws[place - 1])}' is not a change-log header; 'memento change repair' replaces the entry")
+        if calendar_date(heading["start"]) <= start:
+            return place
+        place -= 1
+    return place
+
+
 def append_entry(environment: Environment, entry_path: Path) -> str:
-    """Validate and append one new entry built from entry_path's YAML to the change log, returning its path."""
-    root, _schema, spec = change_spec(environment)
-    path, width = spec["home"], spec["label_width"]
+    """Validate one new entry built from entry_path's YAML and land it in the change log at its start date's place, the end for the newest, returning the log's path."""
+    root, _schema, path, shape = change_spec(environment)
     prefix, raws = split_log((root / path).read_text(encoding="utf-8"))
-    entry = pending_entry(environment, entry_path, raws)
-    last = parse_raw_entry(raws[-1], spec) if raws else None
-    seamed = "" if last is None else with_closing_seam(last).render(width=width)
-    new_text = prefix + "".join(raws[:-1]) + seamed + entry.render(width=width)
+    entry = pending_entry(environment, entry_path)
+    place = place_by_start(raws, entry.start)
+    if place < len(raws):
+        entry = with_closing_seam(entry)
+    before = list(raws[:place])
+    if before:
+        before[-1] = with_closing_seam(parse_raw_entry(before[-1], shape)).render(width=shape.width)
+    new_text = "".join([prefix, *before, entry.render(width=shape.width), *raws[place:]])
     with environment.store.transaction() as act:
         refuse_new_failures(environment, {path: new_text})
         act.replace(path, new_text)
@@ -434,36 +461,35 @@ def append_entry(environment: Environment, entry_path: Path) -> str:
 
 def supersede_entry(environment: Environment, target_date_text: str, title_prefix: str, by: str) -> str:
     """Add SUPERSEDED-BY to the one matching entry, or append `by` as its new line, returning the change log's path."""
-    root, _schema, spec = change_spec(environment)
-    path, width = spec["home"], spec["label_width"]
+    root, _schema, path, shape = change_spec(environment)
+    known_name("change", "field", SUPERSEDED_BY_FIELD, shape.fields.names)
     target = calendar_date(target_date_text)
-    current_text = (root / path).read_text(encoding="utf-8")
-    prefix, raws = split_log(current_text)
+    prefix, raws = split_log((root / path).read_text(encoding="utf-8"))
     index = matching_index(raws, target, title_prefix)
-    entry = parse_raw_entry(raws[index], spec)
-    superseded_by = by if entry.superseded_by is None else f"{entry.superseded_by}\n{by}"
-    updated = entry.model_copy(update={"superseded_by": superseded_by})
-    refuse_entry_shape(updated, spec)
-    new_text = prefix + replaced(raws, index, updated.render(width=width))
+    entry = parse_raw_entry(raws[index], shape)
+    standing = entry.fields.get(SUPERSEDED_BY_FIELD)
+    superseded_by = by if standing is None else f"{standing}\n{by}"
+    updated = replace(entry, fields=shape.ordered({**entry.fields, SUPERSEDED_BY_FIELD: superseded_by}))
+    refuse_entry_shape(updated, shape)
+    new_text = prefix + replaced(raws, index, updated.render(width=shape.width))
     with environment.store.transaction() as act:
         refuse_new_failures(environment, {path: new_text})
         act.replace(path, new_text)
     return path
 
 
-def retired_entry_line(schema: Schema, archive_path: str) -> str:
-    """The schema `retired` list entry for an aged-out archive file, for `schema amend` to add."""
-    return f"- path: {archive_path}\n  superseded_by: {home_of_kind(schema, 'change')} (current entries)\n"
+def appended_archive(standing: str, moved: str) -> str:
+    """An archive file's text with further entries after the ones it holds, one blank line between."""
+    return f"{standing.rstrip()}\n\n{moved}" if standing.strip() else moved
 
 
-def age_out(environment: Environment, entry_path: Path | None = None) -> tuple[str, str]:
-    """Move the oldest whole entries out of the change log until it, with the pending entry at entry_path when given, is under budget, returning the archive path and its retired line."""
-    root, schema, spec = change_spec(environment)
-    path = spec["home"]
-    per_word, budget = schema["token_estimate"]["tokens_per_word"], spec["budget_tokens"]
+def age_out(environment: Environment, entry_path: Path | None = None) -> str:
+    """Move the oldest whole entries out of the change log until it, with the pending entry at entry_path when given, is under budget, returning the archive path they went to."""
+    root, schema, path, shape = change_spec(environment)
+    per_word, budget = schema["token_estimate"]["tokens_per_word"], schema["kinds"]["change"]["budget_tokens"]
     current_text = (root / path).read_text(encoding="utf-8")
     prefix, raws = split_log(current_text)
-    pending = "" if entry_path is None else pending_entry(environment, entry_path, raws).render(width=spec["label_width"])
+    pending = "" if entry_path is None else pending_entry(environment, entry_path).render(width=shape.width)
     if estimate_tokens(current_text + pending, per_word) <= budget:
         subject = "the change log is" if entry_path is None else "the change log and the pending entry are"
         raise Refusal(f"{subject} under its budget of {budget} tokens")
@@ -475,17 +501,16 @@ def age_out(environment: Environment, entry_path: Path | None = None) -> tuple[s
         raise Refusal(f"no whole entry can move out of the change log to fit its budget of {budget} tokens")
     if pending and estimate_tokens(prefix + "".join(remaining) + pending, per_word) > budget:
         raise Refusal(f"the pending entry does not fit the change log's budget of {budget} tokens even with every entry moved out")
-    moved_entries = [parse_raw_entry(raw, spec) for raw in moved]
+    moved_entries = [parse_raw_entry(raw, shape) for raw in moved]
     archive_path = change_log_archive_path(schema, moved_entries[0].start.isoformat(), moved_entries[-1].start.isoformat())
-    if (root / archive_path).exists():
-        raise Refusal(f"{archive_path} already exists")
-    archive_text = "".join(moved)
+    standing = (root / archive_path).read_text(encoding="utf-8") if (root / archive_path).exists() else ""
+    archive_text = appended_archive(standing, "".join(moved))
     new_log_text = prefix + "".join(remaining)
     with environment.store.transaction() as act:
         refuse_new_failures(environment, {path: new_log_text, archive_path: archive_text})
         act.replace(path, new_log_text)
         act.replace(archive_path, archive_text)
-    return archive_path, retired_entry_line(schema, archive_path)
+    return archive_path
 
 
 def header_index(raws: Sequence[str], header_prefix: str) -> int:
@@ -524,10 +549,10 @@ def land_entry_replacement(environment: Environment, corpus: Corpus, path: str, 
         act.replace(path, new_text)
 
 
-def parsed_entry(raw: str, header_prefix: str, spec: Mapping[str, Any]) -> ChangeEntry:
+def parsed_entry(raw: str, header_prefix: str, shape: ChangeShape) -> ChangeEntry:
     """The entry a raw text holds, refused naming repair when it does not parse."""
     try:
-        return parse_raw_entry(raw, spec)
+        return parse_raw_entry(raw, shape)
     except EntryShapeError as error:
         raise Refusal(
             f"the entry whose header starts with '{header_prefix}' does not parse: {error.message}; "
@@ -543,27 +568,25 @@ def refuse_blank_value(label: str, value: str) -> None:
 
 def set_entry_field(environment: Environment, header_prefix: str, field: str, value: str) -> str:
     """Set one field of the one entry whose header starts with header_prefix, the whole new entry built from its own fields and validated as repair validates a replacement, returning the change log's path."""
-    root, schema, spec = change_spec(environment)
-    label = known_name("change", "field", field, SETTABLE_FIELDS)
+    root, schema, path, shape = change_spec(environment)
+    label = known_name("change", "field", field, (*shape.fields.names, MERGED_KEY))
     refuse_blank_value(label, value)
-    path, width = spec["home"], spec["label_width"]
     corpus = load_corpus(root)
     prefix, raws = split_log(corpus.text(path))
     index = header_index(raws, header_prefix)
-    entry = parsed_entry(raws[index], header_prefix, spec)
-    if label == MERGED_FIELD:
+    entry = parsed_entry(raws[index], header_prefix, shape)
+    if label == MERGED_KEY:
         refuse_unmerged_sha(root, schema, value)
         updated = entry
     else:
-        updated = construct(ChangeEntry, **{**entry.model_dump(), ATTR_FOR_LABEL[label]: value})
-    land_entry_replacement(environment, corpus, path, prefix, raws, index, updated.render(width=width))
+        updated = replace(entry, fields=shape.ordered({**entry.fields, label: value}))
+    land_entry_replacement(environment, corpus, path, prefix, raws, index, updated.render(width=shape.width))
     return path
 
 
 def repair_entry(environment: Environment, header_prefix: str, entry_path: Path) -> str:
     """Replace the one entry whose header starts with header_prefix, when it holds a change-log FAIL and its replacement holds none, returning the change log's path."""
-    root, schema, spec = change_spec(environment)
-    path, width = spec["home"], spec["label_width"]
+    root, schema, path, shape = change_spec(environment)
     corpus = load_corpus(root)
     prefix, raws = split_log(corpus.text(path))
     index = header_index(raws, header_prefix)
@@ -574,38 +597,26 @@ def repair_entry(environment: Environment, header_prefix: str, entry_path: Path)
             "repair is for an entry that fails the check"
         )
     raw = read_entry_yaml(entry_path)
-    refuse_quoted_date("start", raw.get("start"))
-    refuse_quoted_date("end", raw.get("end"))
-    data = entry_input(raw)
-    entry = new_entry(data)
-    refuse_unmerged_sha(root, schema, data.merged)
+    entry = entry_of_file(raw, shape)
+    refuse_unproven_merge(root, schema, raw)
     trailing = CANONICAL_FINAL_TRAILING_BLANK_LINES if index == len(raws) - 1 else CANONICAL_TRAILING_BLANK_LINES
-    replacement = entry.model_copy(update={"trailing_blank_lines": trailing}).render(width=width)
+    replacement = replace(entry, trailing_blank_lines=trailing).render(width=shape.width)
     land_entry_replacement(environment, corpus, path, prefix, raws, index, replacement)
     return path
 
 
 def check_change_log(corpus: Corpus) -> Iterator[Finding]:
-    """Fail change-log entries ChangeEntry cannot parse, entries dated out of order, and a schema field list it disagrees with."""
-    spec = corpus.schema["kinds"]["change"]
+    """Fail a schema whose change fields cannot shape an entry, entries off the shape it declares, and entries dated out of order."""
     path = home_of(corpus, "change")
-    width = spec["label_width"]
-    disagreement = fields_structure_disagreement(spec)
-    if disagreement:
-        yield fail(SCHEMA_HOME, disagreement)
+    shape = change_shape(corpus.schema["kinds"]["change"])
+    unsound = shape.unsoundness()
+    if unsound:
+        yield fail(SCHEMA_HOME, f"the change kind {unsound}")
+        return
     previous: ChangeEntry | None = None
     for line_number, header, body in split_entries(corpus.text(path)):
         try:
-            entry = parse_entry_text(
-                header,
-                body,
-                width=width,
-                fields=spec["fields"],
-                required_fields=spec["required_fields"],
-                one_line_fields=spec["one_line_fields"],
-                kind_values=spec["kind_values"],
-                word_cap=spec["word_cap"],
-            )
+            entry = parse_entry_text(header, body, shape)
         except EntryShapeError as error:
             yield fail(f"{path}:{line_number + error.offset}", error.message)
             continue
@@ -636,19 +647,23 @@ def check_change_log_pointers(corpus: Corpus) -> Iterator[Finding]:
 @change_group.command(
     "add",
     help=(
-        "Append one entry to the change log (the change kind's home), built from <entry-yaml>'s start, end, title, kind, from_to, "
-        "why, invalidates, evidence and merged fields, fields rendered in schema order. Reads .claude/memento.yaml, "
-        "the last entry of the change log and <entry-yaml>; prints the path written. Refuses: an entry-yaml that does "
-        "not read, is not UTF-8, is not valid YAML or is not a mapping with text keys; a start or end that is not a "
-        "calendar date or is quoted; over word_cap words outside INVALIDATES; a start before the last entry's; a last "
-        "entry that does not parse; a start or end after today; a merged sha that git does not know as an ancestor of "
-        "the project's main branch; EVIDENCE spanning more than one line; a schema whose change fields differ from memento's; a candidate "
-        "FAIL."
+        "Write one entry into the change log (the change kind's home) at its start date's place, the end for the newest, built from "
+        "<entry-yaml>: start, end (a change of several days), title, merged, and one key per field the schema's change kind declares, the "
+        "field's label in lowercase with underscores (FROM → TO is from_to), each value text or a list of lines. Fields render in schema "
+        "order. Reads .claude/memento.yaml, the change log and <entry-yaml>; prints the path written. Every fault of the file's keys and "
+        "values is named at once. Refuses: an entry-yaml that does "
+        "not read, is not UTF-8, is not valid YAML or is not a mapping with text keys; a key the entry does not take; a required field that is "
+        "missing or empty; a start or end that is not a "
+        "calendar date or is quoted; over word_cap words outside the uncapped_fields (INVALIDATES when the schema names none); a "
+        "one_line_fields field spanning lines; an entry above its place "
+        "that does not parse; a start or end after today; a merged sha that git does not know as an ancestor of "
+        "the project's main branch, here or on a remote as last fetched; no merged sha, unless the schema's change kind says 'merged: optional'; "
+        "a schema whose change fields cannot shape an entry; a candidate FAIL."
     ),
 )
 def add(
     ctx: typer.Context,
-    entry_path: Path = typer.Argument(..., help="A block-form YAML file with the entry's start, end, title, kind, from_to, why, invalidates, evidence and merged fields."),
+    entry_path: Path = typer.Argument(..., help="A block-form YAML file with the entry's start, end, title and merged, and one key per field the schema declares."),
     quiet: bool = quiet_option(),
 ) -> None:
     """Append one new entry to the change log."""
@@ -663,8 +678,8 @@ def add(
         "Add SUPERSEDED-BY '<by>' to the one entry dated <date> whose title starts with <title-prefix>, or append "
         "<by> as a further line of its existing SUPERSEDED-BY. Reads .claude/memento.yaml and the matching entry; "
         "prints the path written. Refuses: a <date> that is not a calendar date; zero or several matching entries; a "
-        "matching entry that does not parse; the word cap broken by the addition; a schema whose change fields differ "
-        "from memento's; a candidate FAIL."
+        "matching entry that does not parse; the word cap broken by the addition; a schema that declares no SUPERSEDED-BY field or whose "
+        "change fields cannot shape an entry; a candidate FAIL."
     ),
 )
 def supersede(
@@ -685,13 +700,12 @@ def supersede(
     help=(
         "Move the change log's oldest whole entries, unedited, into "
         "<archived home>/<change log name>-<first>--<last>.md until the log is under its budget_tokens, "
-        "in one act. Reads .claude/memento.yaml and the entries it moves; prints the archive path and the schema "
-        "`retired` line for the owner to add. With <entry-yaml>, the entry 'change add' is about to append counts "
+        "in one act; an archive file of that name takes them after the entries it holds. Reads .claude/memento.yaml and the entries it "
+        "moves; prints the archive path, which the archived home covers without a `retired` line in the schema. With <entry-yaml>, the entry 'change add' is about to append counts "
         "toward the budget and is not written, so the add lands after. Refuses: the log, with the pending entry when "
         "given, already under budget; a pending entry 'change add' would refuse; a pending entry that fits no budget "
-        "even with every entry moved out; an archive file that already "
-        "exists; no whole entry whose move brings the log under budget; a moved entry that does not parse; a schema whose "
-        "change fields differ from memento's; a candidate "
+        "even with every entry moved out; no whole entry whose move brings the log under budget; a moved entry that does not parse; a schema whose "
+        "change fields cannot shape an entry; a candidate "
         "FAIL."
     ),
 )
@@ -702,14 +716,14 @@ def age(
 ) -> None:
     """Move the oldest whole entries out of the change log until it, with any pending entry, is under budget."""
     with refusals_reported():
-        archive_path, retired_line = age_out(ctx.obj, entry_path)
-    announce(f"{archive_path}\n{retired_line}", quiet)
+        archive_path = age_out(ctx.obj, entry_path)
+    announce(archive_path, quiet)
 
 
 @change_group.command(
     "set",
     help=(
-        "Set one field (KIND, FROM → TO, WHY, INVALIDATES, EVIDENCE, SUPERSEDED-BY, or merged) of the one entry whose header line "
+        "Set one field (a label the schema's change kind declares, such as WHY, or merged) of the one entry whose header line "
         "starts with <header-prefix> (the text after '## ') to a value: the whole new entry is built from the entry's own "
         "fields with that field replaced, validated as 'change repair' validates a replacement, and landed in place with "
         "the blank lines it had; a multi-line value separates its lines by newlines; merged is a sha checked as 'change add' checks it "
@@ -717,13 +731,13 @@ def age(
         "prints the path written. Refuses: a field the schema does not declare (naming the fields); a value that is empty "
         "or blank; a merged sha that git does not know as an ancestor of the project's main branch; zero or several entries whose header line starts with <header-prefix>; an entry that does not parse "
         "('change repair' replaces it); a replacement that holds a FAIL of the change-log check, named; a candidate FAIL "
-        "elsewhere; a schema whose change fields differ from memento's."
+        "elsewhere; a schema whose change fields cannot shape an entry."
     ),
 )
 def set_field(
     ctx: typer.Context,
     header_prefix: str = typer.Argument(..., help="The start of the entry's header line, the text after '## '."),
-    field: str = typer.Argument(..., help="The field to set: KIND, FROM → TO, WHY, INVALIDATES, EVIDENCE, SUPERSEDED-BY or merged."),
+    field: str = typer.Argument(..., help="The field to set: a label the schema's change kind declares, as it spells it, or merged."),
     value: str = typer.Argument(..., help="The field's new value; lines of a multi-line one are separated by newlines."),
     quiet: bool = quiet_option(),
 ) -> None:
@@ -748,7 +762,7 @@ def set_field(
 def repair(
     ctx: typer.Context,
     header_prefix: str = typer.Argument(..., help="The start of the entry's header line, the text after '## '."),
-    entry_path: Path = typer.Argument(..., help="A block-form YAML file with the replacement's start, end, title, kind, from_to, why, invalidates, evidence and merged fields."),
+    entry_path: Path = typer.Argument(..., help="A block-form YAML file with the replacement's keys, as 'change add' takes them, superseded_by too."),
     quiet: bool = quiet_option(),
 ) -> None:
     """Replace one entry that fails the check with the entry in a YAML file."""

@@ -239,7 +239,7 @@ def test_a_suffixed_failures_file_is_paired_with_its_own_events_file(record_tree
     open_side(record_tree)
     (record_tree / SIDE_FAILURES).write_text("# 2026-10-01 — failures\n\n" + "## A line written twice\n\nWhat happened: w\n\nMechanism: m\n\nCorrection: c\n", encoding="utf-8")
     run_memento(record_tree, "failure", "add", "--span", MAIN, "Main failure", "w", "m", "c")
-    assert check_findings(record_tree) == [f"FAIL  {SIDE_FAILURES}  1 entries but 0 failure lines in {SIDE_EVENTS}"]
+    assert check_findings(record_tree) == [f"FAIL  {SIDE_FAILURES}  1 entries but 0 failure lines in {SIDE_EVENTS}; no failure line names: A line written twice"]
 
 
 def test_a_suffixed_spans_close_with_no_close_block_in_its_own_session_record_fails(record_tree: Path) -> None:
