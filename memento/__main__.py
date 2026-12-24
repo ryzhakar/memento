@@ -1,7 +1,9 @@
 """The `memento` command: the one way into and out of the project's records."""
 
 import os
+import sys
 from functools import partial
+from importlib.metadata import version
 from pathlib import Path
 
 import typer
@@ -65,6 +67,20 @@ app.command("init", help=scaffold.INIT_HELP)(scaffold.init)
 app.command("help", help=tree_help.HELP_HELP)(tree_help.help_command)
 
 
+def print_version(asked: bool) -> None:
+    """Print the installed version and stop, when --version is given."""
+    if asked:
+        typer.echo(f"memento {version('memento')}")
+        raise typer.Exit
+
+
+@app.callback()
+def options(
+    _version: bool = typer.Option(False, "--version", is_eager=True, callback=print_version, help="Print the version and exit; works outside a project."),
+) -> None:
+    """Typed reads and writes of a project's records, checked against its schema."""
+
+
 def refuse_unborn_repository(root: Path) -> None:
     """Refuse a repository whose HEAD names no commit: the journal checks read its history."""
     if git_exit_status(root, "rev-parse", "--verify", "-q", "HEAD").returncode != 0:
@@ -113,6 +129,8 @@ def model_from_environment() -> str | None:
 
 def main() -> None:
     """Run the command against the checkout the working directory sits in, with the wall clock, atomic replacement, every check and git."""
+    if sys.argv[1:] == ["--version"]:
+        app()
     root = project_root()
     app(obj=Environment(store=Store(root=root, replace_file=os.replace), now=clock.now, checks=CHECKS, run_git=git_exit_status, owner_identity=partial(git_identity, root), model=model_from_environment))
 

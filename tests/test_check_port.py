@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from functools import partial
+from importlib.metadata import version
 from pathlib import Path
 
 import memento
@@ -224,3 +225,23 @@ def test_a_wildcard_home_covers_one_segment_only_in_the_maps_coverage_sweep(reco
     assert_single_failure(
         record_tree, "FAIL  docs/foo/sub/dir/bar.md  not a record the map lists, a declared product, or a retired path"
     )
+
+
+def test_a_directory_at_the_home_of_a_file_kind_fails_the_check_instead_of_crashing(record_tree: Path) -> None:
+    (record_tree / "docs/results.md").unlink()
+    (record_tree / "docs/results.md").mkdir()
+    result = run_memento(record_tree, "check")
+    assert result.exit_code == 1
+    assert "FAIL  docs/results.md  memento reads one file at the home of this kind; it is a directory\n" in result.stdout
+
+
+def test_the_owners_quoted_words_in_a_ground_are_no_path(record_tree: Path) -> None:
+    replace_once(record_tree, "docs/conventions.md", "ground  owner ruling", 'ground  "use tools/clis/other", owner ruling')
+    assert run_memento(record_tree, "check").exit_code == 0
+    replace_once(record_tree, "docs/conventions.md", '"use tools/clis/other", owner', "use tools/clis/other, owner")
+    assert "ground names 'tools/clis/other', which is not a committed path" in run_memento(record_tree, "check").stdout
+
+
+def test_the_version_prints_outside_a_project(tmp_path: Path) -> None:
+    done = subprocess.run([sys.executable, "-m", "memento", "--version"], cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert (done.returncode, done.stdout) == (0, f"memento {version('memento')}\n")

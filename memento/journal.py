@@ -177,7 +177,7 @@ def refusal_naming_line(refusal: Refusal, stdin_line: int | None) -> Refusal:
 def event_request(actor: str, kind: str, what: str, stdin_line: int | None) -> EventRequest:
     """The request a caller's actor, kind and what state, refusing an actor or kind off the schema's, naming the stdin line."""
     try:
-        return EventRequest(parse_actor(actor), event_kind(kind), what, stdin_line)
+        return EventRequest(parse_actor(actor), event_kind(kind), what.rstrip(), stdin_line)
     except Refusal as refusal:
         raise refusal_naming_line(refusal, stdin_line) from refusal
 
@@ -242,10 +242,10 @@ def record_events(environment: Environment, requests: Sequence[EventRequest], wa
     "add",
     help=(
         "Append one line '<minute> | <actor> | <kind> | <what>' to a span's events file "
-        "(the events home, <span date>/events.md or <span date>/events-<suffix>.md), stamped by the clock. With --stdin, append one such "
+        "(the events home, <span date>/events.md or <span date>/events-<suffix>.md), stamped by the clock, blanks at its end dropped. With --stdin, append one such "
         "line per stdin line '<actor> | <kind> | <what>' (a what may hold further ' | '), all in one act and all stamped alike. "
         "Reads .claude/memento.yaml and the events files; prints '<events file>: <line>' per line written. Refuses: a kind other than "
-        "decision, discovery, commitment, delegation, receipt or attenuation; an actor other than owner[:<identity>], self[:<model>], subagent:<name>, peer:<name>, agent:<name> or tool:<name>; "
+        "decision, discovery, commitment, delegation, receipt, attenuation or one the schema's events block routes to events; an actor other than owner[:<identity>], self[:<model>], subagent:<name>, peer:<name>, agent:<name> or tool:<name>; "
         "a what that is not one line; --stdin beside an actor, kind or what, or neither of them; a stdin with no line, or a stdin line "
         "off '<actor> | <kind> | <what>' or holding an invalid part, which refuses the whole batch naming its line number; "
         "a --span or MEMENTO_SPAN off the '<date>[-<suffix>]' shape, naming no events file, or naming a closed span; "
@@ -257,7 +257,7 @@ def record_events(environment: Environment, requests: Sequence[EventRequest], wa
 def add(
     ctx: typer.Context,
     actor: str | None = typer.Argument(None, help="owner, self, subagent:<name>, peer:<name> or tool:<name> (agent:<name> still reads). owner is written as owner:<git user name> and self as self:<model> when the machine knows them, the model read from the harness transcript and else from MEMENTO_MODEL. Omitted with --stdin."),
-    kind: str | None = typer.Argument(None, help="decision, discovery, commitment, delegation, receipt or attenuation. Omitted with --stdin."),
+    kind: str | None = typer.Argument(None, help="decision, discovery, commitment, delegation, receipt, attenuation, or a kind of the project's own that the schema routes to events. Omitted with --stdin."),
     what: list[str] | None = typer.Argument(None, help="What happened; several words are joined by single spaces. Omitted with --stdin."),
     stdin: bool = typer.Option(False, "--stdin", help="Read one event per stdin line, '<actor> | <kind> | <what>', and append them all in one act."),
     span: str | None = span_option(),
@@ -283,7 +283,7 @@ def open_span(environment: Environment, what: str, suffix: str | None) -> tuple[
     schema = agreeing_schema(root)
     today = construct(Span, day=environment.now().date().isoformat(), suffix=suffix)
     with span_transaction(environment.store, schema, today) as act:
-        line = construct(EventLine, at=environment.now(), actor=Self_(), kind=SPAN_EVENT, what=f"{SPAN_OPENING}{SPAN_MARK_END} {what}")
+        line = construct(EventLine, at=environment.now(), actor=Self_(), kind=SPAN_EVENT, what=f"{SPAN_OPENING}{SPAN_MARK_END} {what}".rstrip())
         newest = lineage_head(root, schema, suffix)
         if newest is not None:
             refuse_open_span(newest.span, newest.text)

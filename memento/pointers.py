@@ -29,6 +29,7 @@ NO_WRAP_KINDS = ["charter", "frame", "fact", "results"]
 
 RULE_LIST = r"((?:`[a-z0-9-]+`(?:,?\s+and\s+|,\s*)?)+)"
 GROUND_PATH = re.compile(r"(?<![\w/.-])([\w*.-]+(?:/[\w*.{}-]*)+|[\w-]+\.(?:md|py|yaml|sh|json))(?![\w/])")
+QUOTATION = re.compile(r'"[^"]*"')
 POINTER_SUFFIX = re.compile(r"(@[\w.-]+|:\d+(-\d+)?|#.*)$")
 
 
@@ -86,15 +87,15 @@ def commit_exists(corpus: Corpus, sha: str) -> bool:
 
 
 def ground_findings(corpus: Corpus, where: str, ground: str) -> Iterator[Finding]:
-    """Fail a ground naming an uncommitted path, or naming no path, SHA, record heading or dated owner ruling."""
+    """Fail a ground naming an uncommitted path outside double quotes, or naming no path, SHA, record heading or dated owner ruling."""
     paths = GROUND_PATH.findall(ground)
-    for token in paths:
+    for token in GROUND_PATH.findall(QUOTATION.sub("", ground)):
         if not path_is_committed(corpus, token):
             yield fail(where, f"ground names '{token}', which is not a committed path")
     headings = heading_ref_pattern(corpus.schema).findall(ground)
     has_ruling = bool(re.search(DATE, ground)) and "owner" in ground
     has_commit = any(commit_exists(corpus, sha) for sha in SHA.findall(ground))
-    if not (paths or headings or has_ruling or has_commit):
+    if not (any(path_is_committed(corpus, token) for token in paths) or headings or has_ruling or has_commit):
         yield fail(where, f"ground names no committed path, SHA, record heading or dated owner ruling: {ground.strip()!r}")
 
 

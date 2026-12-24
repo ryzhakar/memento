@@ -136,7 +136,7 @@ def schema_mapping(value: Any) -> Any:
 
 
 def run_checks(corpus: Corpus, checks: Iterable[Check]) -> list[Finding]:
-    """Every finding of every check over a corpus, in the checks' order; a schema key the schema lacks, or a record under the project that is absent, fails instead of crashing, and any other error still raises."""
+    """Every finding of every check over a corpus, in the checks' order; a schema key the schema lacks, or a record under the project that is absent or a directory, fails instead of crashing, and any other error still raises."""
     from memento.schema import SCHEMA_HOME  # noqa: PLC0415 -- schema imports this module
 
     findings: list[Finding] = []
@@ -146,11 +146,11 @@ def run_checks(corpus: Corpus, checks: Iterable[Check]) -> list[Finding]:
         except SchemaKeyError as missing:
             name = getattr(check_records, "__name__", None) or getattr(getattr(check_records, "func", None), "__name__", "a check")
             findings.append(fail(SCHEMA_HOME, f"{name} needs the schema key {missing}, which the schema does not declare"))
-        except FileNotFoundError as absent:
+        except (FileNotFoundError, IsADirectoryError) as absent:
             where = Path(str(absent.filename))
             if not (where.is_absolute() and where.is_relative_to(corpus.root)):
                 raise
-            findings.append(fail(where.relative_to(corpus.root).as_posix(), "the record a declared kind needs is absent"))
+            findings.append(fail(where.relative_to(corpus.root).as_posix(), "the record a declared kind needs is absent" if isinstance(absent, FileNotFoundError) else "memento reads one file at the home of this kind; it is a directory"))
     return findings
 
 

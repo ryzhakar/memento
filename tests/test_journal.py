@@ -651,3 +651,8 @@ def test_an_event_kind_the_schema_routes_elsewhere_than_events_fails_the_structu
     declare_event_kind(record_tree, "experiment", "failure")
     result = run_memento(record_tree, "events", "add", "self", "decision", "x")
     assert (result.exit_code, "routes its own event kinds" in result.stderr) == (1, True)
+
+
+def test_an_event_drops_the_blanks_at_its_end(record_tree: Path) -> None:
+    result = run_memento(record_tree, "events", "add", "self", "decision", "keep it  ", now=FIXED_NOW)
+    assert result.stdout.endswith("| self | decision | keep it\n")
