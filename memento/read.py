@@ -7,7 +7,21 @@ from memento.findings import FAIL, Corpus, run_checks, split_entries
 from memento.git import git_output
 from memento.journal_git import found_head
 from memento.journal_shapes import HEAD_LABEL, NEWLINE, Head, parse_close_block
-from memento.journal_spans import ClosedSpan, SpanEvents, events_tail, newest_close_block, open_since, open_spans, reported_spans, span_path
+from memento.journal import SPAN_VARIABLE
+from memento.journal_spans import (
+    ClosedSpan,
+    Span,
+    SpanEvents,
+    events_tail,
+    named_span,
+    newest_close_block,
+    open_since,
+    open_spans,
+    reported_spans,
+    span_events,
+    span_or_file,
+    span_path,
+)
 from memento.schema import DIGEST_KIND, Schema, load_corpus
 
 FIELD_WIDTH = len("commit  ")
@@ -21,19 +35,39 @@ REMOVED_MARK = "-"
 NO_BASELINE = "none"
 CLOSED_SPAN = "closed"
 SECTION_SEPARATOR = "\n\n"
+LINE_WIDTH = 400
+TAIL_LINES = 8
+ANOMALY_LINES = 10
+CUT_MARK = " […]"
 PATDOWN_HELP = (
-    "Pat down the records: print the baseline (the newest close block), one events tail per open span (the newest span "
-    "when none is open) from its last span-event line, the found state (HEAD with the paths git reports changed, and "
-    "every open span with the minute it opened), and the anomalies against the baseline: each commit since the "
-    "baseline's HEAD, each changed path added or gone since it, each open span the baseline closed (or every open span "
-    "when there is no baseline), and the count of FAIL findings 'memento check' reports. Reads "
-    ".claude/memento.yaml, every record, and git. Writes nothing. Refuses only a repository whose HEAD names no commit."
+    "Pat down the records in one short report: the found state (HEAD with the paths git reports changed, and every open span with the "
+    "minute it opened); the anomalies against the baseline (each commit since the baseline's HEAD, each changed path added or gone since "
+    "it, each open span the baseline closed, or every open span when there is no baseline, and the count of FAIL findings 'memento check' "
+    "reports); the baseline, the newest close block; and the last events of each open span, or of the newest span when none is open. "
+    f"--span, MEMENTO_SPAN or a .memento-span file narrows baseline and events to one span. Holds at most {ANOMALY_LINES} commits, "
+    f"{ANOMALY_LINES} changed paths and {TAIL_LINES} events, and cuts a line at {LINE_WIDTH} characters, naming the command that prints the rest. Reads "
+    ".claude/memento.yaml, every record, and git. Writes nothing. Refuses: a repository whose HEAD names no commit; a span off the "
+    "'<date>[-<suffix>]' shape or naming no events file."
+)
+PATDOWN_SPAN_HELP = (
+    "The span whose baseline and events to report: '<date>' or '<date>-<suffix>'. Omitted, the span MEMENTO_SPAN names, else the one a "
+    ".memento-span file names, else the newest close and every open span."
 )
 
 
 def labelled(label: str, text: str) -> str:
     """One report line: a label padded to the report's field width, then its text."""
     return label.ljust(FIELD_WIDTH) + text
+
+
+def cut_line(line: str) -> str:
+    """A report line no longer than LINE_WIDTH, marked where it is cut."""
+    return line if len(line) <= LINE_WIDTH else line[: LINE_WIDTH - len(CUT_MARK)] + CUT_MARK
+
+
+def bounded(lines: list[str], most: int, label: str, rest: str) -> list[str]:
+    """The first lines up to a count, then one line counting those left out and naming the command that prints them."""
+    return lines if len(lines) <= most else [*lines[:most], labelled(label, f"{len(lines) - most} more: {rest}")]
 
 
 def baseline_head(closed: ClosedSpan, label_width: int) -> Head:
@@ -46,7 +80,9 @@ def commits_since(corpus: Corpus, head: Head) -> list[str]:
     """One anomaly line per commit since the baseline's HEAD, newest first."""
     if not corpus.holds_object(head.sha):
         return [labelled(COMMIT_ROW, f"baseline HEAD {head.sha} is not in this repository")]
-    return [labelled(COMMIT_ROW, line) for line in git_output(corpus.root, "log", "--format=%h %s", f"{head.sha}..HEAD").splitlines()]
+    since = f"{head.sha}..HEAD"
+    commits = [labelled(COMMIT_ROW, line) for line in git_output(corpus.root, "log", "--format=%h %s", since).splitlines()]
+    return bounded(commits, ANOMALY_LINES, COMMIT_ROW, f"git log --oneline {since}")
 
 
 def dirty_moves(baseline: Head | None, found: Head) -> list[str]:
@@ -54,7 +90,7 @@ def dirty_moves(baseline: Head | None, found: Head) -> list[str]:
     before = set(baseline.dirty) if baseline else set()
     appeared = [labelled(DIRTY_ROW, f"{ADDED_MARK} {path}") for path in found.dirty if path not in before]
     gone = [labelled(DIRTY_ROW, f"{REMOVED_MARK} {path}") for path in sorted(before - set(found.dirty))]
-    return appeared + gone
+    return bounded(appeared + gone, ANOMALY_LINES, DIRTY_ROW, "git status --short")
 
 
 def baseline_anomalies(corpus: Corpus, closed: ClosedSpan | None, found: Head) -> list[str]:
@@ -81,8 +117,15 @@ def span_anomalies(schema: Schema, closed: ClosedSpan | None, opened: list[SpanE
 
 
 def tail_sections(reported: list[SpanEvents]) -> list[list[str]]:
-    """One tail section per reported span, or an empty one when no span has an events file."""
-    return [[f"tail {found.span.name}", events_tail(found.text).rstrip(NEWLINE)] for found in reported] or [["tail", ""]]
+    """One section per reported span holding its last events, TAIL_LINES shared among them, or an empty one when no span has an events file."""
+    most = max(1, TAIL_LINES // max(1, len(reported)))
+    sections = []
+    for found in reported:
+        lines = events_tail(found.text).rstrip(NEWLINE).splitlines()
+        left_out = len(lines) - most
+        earlier = [f"{left_out} earlier: memento events tail --span {found.span.name}"] if left_out > 0 else []
+        sections.append([f"tail {found.span.name}", *earlier, *lines[-most:]])
+    return sections or [["tail", ""]]
 
 
 def span_rows(opened: list[SpanEvents]) -> list[str]:
@@ -90,25 +133,26 @@ def span_rows(opened: list[SpanEvents]) -> list[str]:
     return [labelled(SPAN_ROW, f"{found.span.name} open since {open_since(found.text)}") for found in opened] or [labelled(SPAN_ROW, CLOSED_SPAN)]
 
 
-def patdown_report(environment: Environment) -> str:
-    """The baseline, the tail, the found state and the anomalies against the baseline, as the pat-down prints them."""
+def patdown_report(environment: Environment, named: Span | None = None) -> str:
+    """The found state, the anomalies against the baseline, the baseline and the last events, as the pat-down prints them, the last two of the named span alone when one is named."""
     corpus = load_corpus(environment.store.root)
-    closed = newest_close_block(corpus)
+    reported = reported_spans(corpus.root, corpus.schema) if named is None else [span_events(corpus.root, corpus.schema, named)]
+    closed = newest_close_block(corpus, named)
     found = found_head(environment.run_git, corpus.root)
     opened = open_spans(corpus.root, corpus.schema)
     failures = sum(finding.level == FAIL for finding in run_checks(corpus, environment.checks))
     anomalies = [*baseline_anomalies(corpus, closed, found), *span_anomalies(corpus.schema, closed, opened), labelled(CHECK_ROW, f"{failures} {FAIL}")]
     sections = [
-        ["baseline", closed.text.rstrip(NEWLINE) if closed else NO_BASELINE],
-        *tail_sections(reported_spans(corpus.root, corpus.schema)),
         ["found", labelled(HEAD_LABEL, found.render()), *span_rows(opened)],
         ["anomalies", *anomalies],
+        ["baseline", *(closed.text.rstrip(NEWLINE).splitlines() if closed else [NO_BASELINE])],
+        *tail_sections(reported),
     ]
-    return SECTION_SEPARATOR.join(NEWLINE.join(section) for section in sections) + NEWLINE
+    return SECTION_SEPARATOR.join(NEWLINE.join(map(cut_line, section)) for section in sections) + NEWLINE
 
 
-def patdown(ctx: typer.Context) -> None:
+def patdown(ctx: typer.Context, span: str | None = typer.Option(None, "--span", envvar=SPAN_VARIABLE, callback=span_or_file, help=PATDOWN_SPAN_HELP)) -> None:
     """Print the pat-down of the records."""
     with refusals_reported():
-        report = patdown_report(ctx.obj)
+        report = patdown_report(ctx.obj, named_span(span))
     typer.echo(report, nl=False)

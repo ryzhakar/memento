@@ -3,6 +3,8 @@
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 from tests.conftest import HISTORY, commit_tree, git, replace_once, run_memento
 
 OPEN_EVENTS_FILE = f"{HISTORY}/2026-10-01/events.md"
@@ -30,17 +32,6 @@ def test_patdown_reports_what_moved_since_the_newest_close(record_tree: Path) ->
         0,
         "\n".join(
             [
-                "baseline",
-                "## Close — 2026-10-01T10:30",
-                "",
-                f"HEAD    {base} (dirty: notes.txt)",
-                "state   the verbs stand",
-                "open    none",
-                "next    review",
-                "",
-                "tail 2026-10-01",
-                "2026-10-01T19:00 | self | span-event | open; the evening",
-                "",
                 "found",
                 f"HEAD    {found}",
                 "span    2026-10-01 open since 2026-10-01T19:00",
@@ -54,6 +45,17 @@ def test_patdown_reports_what_moved_since_the_newest_close(record_tree: Path) ->
                 "span    2026-10-01 open since 2026-10-01T19:00; the baseline closed it at 2026-10-01T10:30",
                 "check   0 FAIL",
                 "",
+                "baseline",
+                "## Close — 2026-10-01T10:30",
+                "",
+                f"HEAD    {base} (dirty: notes.txt)",
+                "state   the verbs stand",
+                "open    none",
+                "next    review",
+                "",
+                "tail 2026-10-01",
+                "2026-10-01T19:00 | self | span-event | open; the evening",
+                "",
             ]
         ),
     )
@@ -62,7 +64,7 @@ def test_patdown_reports_what_moved_since_the_newest_close(record_tree: Path) ->
 
 def test_patdown_counts_the_failing_findings(record_tree: Path) -> None:
     replace_once(record_tree, "docs/results.md", "2026-10-01", "October")
-    assert run_memento(record_tree, "patdown").stdout.endswith("check   1 FAIL\n")
+    assert "\ncheck   1 FAIL\n\nbaseline\n" in run_memento(record_tree, "patdown").stdout
 
 
 def test_patdown_names_a_baseline_head_the_repository_does_not_hold(record_tree: Path) -> None:
@@ -73,13 +75,13 @@ def test_patdown_names_a_baseline_close_block_it_cannot_read(record_tree: Path) 
     replace_once(record_tree, f"{HISTORY}/2026-09-30/session.md", "abc1234 (clean)", "abc1234, clean")
     stdout = run_memento(record_tree, "patdown").stdout
     assert "close   the baseline close block is unreadable: HEAD is not '<sha> (clean)' or '<sha> (dirty: <paths>)'\n" in stdout
-    assert "commit  " not in stdout
+    assert "\ncommit  " not in stdout
 
 
 def test_patdown_with_no_close_block_reports_against_no_baseline(record_tree: Path) -> None:
     (record_tree / f"{HISTORY}/2026-09-30/session.md").write_text("# 2026-09-30\n", encoding="utf-8")
     stdout = run_memento(record_tree, "patdown").stdout
-    assert stdout.startswith("baseline\nnone\n\ntail 2026-10-01\n")
+    assert "\n\nbaseline\nnone\n\ntail 2026-10-01\n" in stdout
     assert f"dirty   + {HISTORY}/2026-09-30/session.md\nspan    2026-10-01 open since 2026-10-01T09:00\ncheck   " in stdout
 
 
@@ -94,3 +96,25 @@ def test_patdown_where_head_names_no_commit_is_refused(record_tree: Path) -> Non
     git(record_tree, "checkout", "-q", "--orphan", "unborn")
     result = run_memento(record_tree, "patdown")
     assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: HEAD names no commit yet; git status has nothing to measure against\n")
+
+
+def test_patdown_stays_short_however_long_the_span_and_the_history(record_tree: Path) -> None:
+    long_words = "word " * 300
+    for number in range(30):
+        run_memento(record_tree, "events", "add", "--quiet", "self", "decision", f"{number} {long_words}".strip())
+        (record_tree / f"stray-{number}.txt").write_text("x\n", encoding="utf-8")
+    stdout = run_memento(record_tree, "patdown").stdout
+    assert len(stdout) < 6000
+    assert "earlier: memento events tail --span 2026-10-01\n" in stdout
+    assert " more: git status --short\n" in stdout
+    assert stdout.splitlines()[-1].startswith("2026-10-01T10:30 | self | decision | 29 word") and stdout.endswith(" […]\n")
+
+
+def test_patdown_of_a_named_span_reports_its_own_baseline_and_events(record_tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run_memento(record_tree, "events", "open", "--suffix", "side", "beside")
+    both = run_memento(record_tree, "patdown").stdout
+    assert "\ntail 2026-10-01\n" in both and "\ntail 2026-10-01-side\n" in both
+    monkeypatch.setenv("MEMENTO_SPAN", "2026-10-01-side")
+    own = run_memento(record_tree, "patdown").stdout
+    assert "\nbaseline\nnone\n\ntail 2026-10-01-side\n" in own
+    assert "\ntail 2026-10-01\n" not in own

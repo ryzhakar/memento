@@ -101,7 +101,7 @@ Run every step in full where the working text carries nothing verified from an e
 <measure-the-state-and-the-tool>
 Find out where the project stands from its records and from git: the last close block, the events since the last span-event, what git says has changed, and every difference from what the close block expected; never answer from memory.
 
-If `uv` is available, `memento patdown` gathers all of that in one pass and also counts the failing checks; it is the recommended way, and it never skips a step.
+If `uv` is available, `memento patdown` gathers all of that in one pass and also counts the failing checks; it is the recommended way. It shortens a long list and names the command that prints the rest; never take a shortened list for the whole.
 
 Read the charter, the map, and the records this run touches yourself; the tool does not settle which goal stands or which obligations bear on this run.
 

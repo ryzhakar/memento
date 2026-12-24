@@ -313,7 +313,7 @@ def test_of_close_blocks_stamped_one_minute_in_one_file_the_baseline_is_the_one_
 
 def test_patdown_reports_every_open_span_with_its_tail(record_tree: Path) -> None:
     open_side(record_tree)
-    sections = run_memento(record_tree, "patdown").stdout.split("\n\n")
+    sections = run_memento(record_tree, "patdown").stdout.rstrip("\n").split("\n\n")
     assert [section for section in sections if section.startswith("tail")] == [
         f"tail {MAIN}\n2026-10-01T09:00 | self | span-event | open; the next span\n2026-10-01T09:10 | agent:J-b | receipt | verdict delivered",
         f"tail {SIDE}\n{SIDE_OPENED}",
