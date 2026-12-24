@@ -51,6 +51,8 @@ Replace a summary by a fuller summary through record-writing; never edit one in 
 Write a `baseline` record — the standing statement of the state this work is expected to be in — naming the state this stretch of work leaves behind, through record-writing; never write one naming the state this stretch of work began in.
 
 Take the baseline's shape from the schema — what fixes a record's shape — through schema-resolution; never take it from elsewhere.
+
+Skip the `baseline` where the schema declares no such kind, the summary standing as the expected state; never invent a home for one.
 </write-the-baseline>
 
 <audit-the-waking-causes>

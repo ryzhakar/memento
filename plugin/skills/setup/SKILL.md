@@ -27,6 +27,8 @@ State what the system returns: what is written at the paths this system names is
 
 State the price: a decision worth keeping gets written down in the stretch of work that makes it, and that writing takes time out of the work; never present the system as free.
 
+State that these files are committed with the project, so a push to a public repository publishes them, and ask whether this project's is public; never leave that unsaid.
+
 Say all of it in the words the owner uses about the project; never say a part of it in this system's words.
 
 Name a file by its path when speaking to the owner; never name a kind, a home, or a tier to the owner.
@@ -85,7 +87,7 @@ Word every entry this procedure writes, the statement of the reader's condition 
 </settle-the-remaining-choices-without-asking>
 
 <write-the-configuration>
-Write the project's configuration file at `.claude/memento.yaml` where one home differs from the shipped default's; never write one where every home matches.
+Write the project's configuration file at `.claude/memento.yaml`, the shipped default's homes kept wherever the owner changed none; never leave a project without one, since the tool refuses a project that has none.
 
 Write that file whole, carrying every kind with its home and its tier, the event kinds, the checking depths, and both forms; never write a part of it.
 

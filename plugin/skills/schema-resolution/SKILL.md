@@ -25,6 +25,8 @@ Read the project's configuration file at `.claude/memento.yaml` when the chain r
 
 Take the shipped default — the schema at `config/default.yaml` in this plugin — when the project has no configuration file; never treat a missing configuration file as a missing schema.
 
+If `uv` is available, `memento init` writes the configuration file, and every other `memento` verb that reads records refuses until one stands; keep records by hand to the shipped default until then, and never read that refusal as a missing schema.
+
 Take the whole of whichever source answers first; never merge two sources.
 
 Let a project's configuration file replace the shipped default outright; never fill a gap in one source from another.
