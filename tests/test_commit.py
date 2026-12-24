@@ -156,7 +156,7 @@ def test_the_unsuffixed_span_still_refuses_in_a_linked_worktree(side_worktree: P
     assert_commit_refused(side_worktree, message, "--span", MAIN_SPAN, "subject", OPEN_EVENTS_FILE)
 
 
-@pytest.mark.parametrize("outside", [CAPABILITIES, OPEN_EVENTS_FILE, f"{HISTORY}/2026-10-01/events-other.md"])
+@pytest.mark.parametrize("outside", [OPEN_EVENTS_FILE, f"{HISTORY}/2026-10-01/events-other.md"])
 def test_a_path_outside_the_suffixed_spans_files_is_refused_in_a_linked_worktree(side_worktree: Path, outside: str) -> None:
     replace_once(side_worktree, CAPABILITIES, "slices its input.", "slices its input in pieces.")
     message = f"{outside} is outside span {SIDE_SPAN}'s own files: {SIDE_FILES_LISTED}"
@@ -173,10 +173,34 @@ def test_a_failing_check_refuses_a_span_commit_in_a_linked_worktree(side_worktre
     assert_commit_refused(side_worktree, "the records hold 1 FAIL; 'memento check' lists them", "--span", SIDE_SPAN, "subject", SIDE_FILES[0])
 
 
-def test_a_named_span_confines_a_commit_in_the_root_checkout_too(committing_tree: Path) -> None:
-    replace_once(committing_tree, CAPABILITIES, "slices its input.", "slices its input in pieces.")
-    message = f"{CAPABILITIES} is outside span {MAIN_SPAN}'s own files: {MAIN_FILES_LISTED}"
-    assert_commit_refused(committing_tree, message, "--span", MAIN_SPAN, "subject", OPEN_EVENTS_FILE, CAPABILITIES)
+def test_a_named_span_commits_other_records_beside_its_journal_from_a_linked_worktree(side_worktree: Path) -> None:
+    replace_once(side_worktree, CAPABILITIES, "slices its input.", "slices its input in pieces.")
+    result = run_memento(side_worktree, "commit", "--span", SIDE_SPAN, "record both", SIDE_FILES[0], CAPABILITIES)
+    assert result.exit_code == 0, result.stderr
+    assert git(side_worktree, "show", "--name-only", "--format=", "HEAD").splitlines() == [CAPABILITIES, SIDE_FILES[0]]
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_an_archived_spec_commits_both_halves_of_its_move(committing_tree: Path, staged: bool) -> None:
+    draft = committing_tree.parent / "draft.md"
+    draft.write_text("# A plan\n", encoding="utf-8")
+    old = run_memento(committing_tree, "spec", "add", "a-plan", str(draft)).stdout.strip()
+    assert run_memento(committing_tree, "commit", "add a plan", old).exit_code == 0
+    new = run_memento(committing_tree, "spec", "archive", "a-plan").stdout.strip().rpartition(" -> ")[2]
+    if staged:
+        git(committing_tree, "rm", "-q", "--cached", old)
+    result = run_memento(committing_tree, "commit", "archive the plan", old, new)
+    assert result.exit_code == 0, result.stderr
+    assert git(committing_tree, "show", "--no-renames", "--name-status", "--format=", "HEAD").splitlines() == [f"A\t{new}", f"D\t{old}"]
+
+
+def test_a_new_record_commits_beside_the_record_that_points_at_it(committing_tree: Path) -> None:
+    draft = committing_tree.parent / "draft.md"
+    draft.write_text("# A plan\n", encoding="utf-8")
+    plan = run_memento(committing_tree, "spec", "add", "a-plan", str(draft)).stdout.strip()
+    replace_once(committing_tree, CAPABILITIES, "slices its input.", f"slices its input, as {plan} says.")
+    assert_commit_refused(committing_tree, "the records hold 1 FAIL; 'memento check' lists them", "subject", CAPABILITIES)
+    assert run_memento(committing_tree, "commit", "add and cite a plan", CAPABILITIES, plan).exit_code == 0
 
 
 def test_a_named_span_commits_its_own_files_in_the_root_checkout(committing_tree: Path) -> None:
@@ -199,7 +223,7 @@ def test_the_commit_help_names_the_span_option_and_the_worktree_it_opens(record_
     result = run_memento(record_tree, "commit", "--help")
     text = " ".join(result.stdout.replace("│", " ").split())
     assert result.exit_code == 0
-    for phrase in ("--span", "a linked worktree included", "a journal file in a worktree without --span naming a suffixed span", "that is not that span's events, session or failures file", "does not read MEMENTO_SPAN"):
+    for phrase in ("--span", "a linked worktree included", "a journal file in a worktree without --span naming a suffixed span", "a journal file of another span", "does not read MEMENTO_SPAN"):
         assert phrase in text
 
 

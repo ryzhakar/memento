@@ -1,5 +1,6 @@
 """Committing records: named record paths, after a green check, in the root checkout, under one typed subject line."""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
@@ -7,8 +8,8 @@ import typer
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
-from memento.findings import FAIL, normalized, run_checks
-from memento.git import git_exit_status, git_output
+from memento.findings import FAIL, Corpus, normalized, run_checks
+from memento.git import git_exit_status, git_output, tracks
 from memento.journal_shapes import visible_single_line
 from memento.journal_spans import Span, named_span, span_files, span_or_file
 from memento.project import Project, project_of
@@ -22,10 +23,10 @@ COMMIT_HELP = (
     "checkout the command runs in, a linked worktree included (its journal files only with --span naming a suffixed span), with the one-line message "
     "'<commit_type>: <subject>' and no body, the type and the subject's word cap read from the schema's project "
     "block. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
-    "line per path. Refuses: a path no record kind covers, a scratch path or a product path; a record of a kind no "
+    "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a path no record kind covers, a scratch path or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
-    "more than one line; any FAIL finding; a journal file in a worktree without --span naming a suffixed span; with --span, a path "
-    "that is not that span's events, session or failures file; with --fold, a HEAD on a remote branch or one that "
+    "more than one line; any FAIL finding, the named paths counted as committed; a journal file in a worktree without --span naming a "
+    "suffixed span; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
     "changed a path the fold does not name; a commit git rejects, after which the named paths are unstaged."
 )
 COMMIT_FOLD_HELP = (
@@ -33,8 +34,8 @@ COMMIT_FOLD_HELP = (
     "a remote branch as last fetched, or when HEAD changed a path the fold does not name."
 )
 COMMIT_SPAN_HELP = (
-    "Commit only this span's own events, session and failures files: '<date>' or '<date>-<suffix>'. A suffixed span "
-    "may commit from a linked worktree, in that worktree. Omitted, the span a .memento-span file names; unlike the journal verbs, commit does not read MEMENTO_SPAN."
+    "The span whose journal files this commit may hold, '<date>' or '<date>-<suffix>'; records other than the journal pass beside them. "
+    "A suffixed span may commit its journal from a linked worktree, in that worktree. Omitted, the span a .memento-span file names; unlike the journal verbs, commit does not read MEMENTO_SPAN."
 )
 
 
@@ -65,12 +66,12 @@ def refuse_main_journal_in_worktree(root: Path, schema: Schema, span: Span | Non
 
 
 def refuse_paths_outside_span(schema: Schema, span: Span | None, records: list[str]) -> None:
-    """Refuse a path that is no events, session or failures file of the named span; any path passes when no span is named."""
+    """Refuse another span's events, session or failures file; any path passes when no span is named."""
     if span is None:
         return
     own_files = span_files(schema, span)
     for path in records:
-        if path not in own_files:
+        if path not in own_files and kind_for(schema, path) in SPAN_KINDS:
             raise Refusal(f"{path} is outside span {span.name}'s own files: {', '.join(sorted(own_files))}")
 
 
@@ -89,9 +90,15 @@ def refuse_unchanged_path(root: Path, path: str) -> None:
         raise Refusal(f"{path} has no change to commit")
 
 
-def refuse_failing_records(environment: Environment) -> None:
-    """Refuse while any record check fails."""
-    findings = run_checks(load_corpus(environment.store.root), environment.checks)
+def as_committed(corpus: Corpus, records: list[str]) -> Corpus:
+    """The corpus as it stands once the named paths are committed: a new one tracked, a deleted one gone."""
+    present = {path for path in records if (corpus.root / path).exists()}
+    return replace(corpus, tracked=sorted((set(corpus.tracked) - set(records)) | present))
+
+
+def refuse_failing_records(environment: Environment, records: list[str]) -> None:
+    """Refuse while any record check fails, the named paths counted as committed."""
+    findings = run_checks(as_committed(load_corpus(environment.store.root), records), environment.checks)
     failures = sum(finding.level == FAIL for finding in findings)
     if failures:
         raise Refusal(f"the records hold {failures} {FAIL}; 'memento check' lists them")
@@ -108,7 +115,7 @@ def refuse_unfoldable_head(root: Path, records: list[str]) -> None:
 
 
 def commit_records(environment: Environment, subject: str, paths: list[str], span: Span | None, fold: bool = False) -> tuple[str, str, list[str]]:
-    """Commit the named record paths alone under '<commit_type>: <subject>' once every check passes, returning the commit's short sha, its message and the paths; a named span confines the paths to its own journal files."""
+    """Commit the named record paths alone under '<commit_type>: <subject>' once every check passes, returning the commit's short sha, its message and the paths; a named span keeps out another span's journal files."""
     root = environment.store.root
     message = construct(CommitMessage, subject=subject)
     schema = agreeing_schema(root)
@@ -121,10 +128,12 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
         for path in records:
             refuse_unwritten_path(schema, path)
             refuse_unchanged_path(root, path)
-        refuse_failing_records(environment)
+        refuse_failing_records(environment, records)
         if fold:
             refuse_unfoldable_head(root, records)
-        git_output(root, "add", "--", *records)
+        unstaged = [path for path in records if (root / path).exists() or tracks(root, path)]
+        if unstaged:
+            git_output(root, "add", "--", *unstaged)
         amend = ["--amend"] if fold else []
         committed = git_exit_status(root, "commit", "-q", *amend, "-m", message.render(project), "--", *records)
         if committed.returncode != 0:
