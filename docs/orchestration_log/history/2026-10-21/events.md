@@ -63,3 +63,5 @@
 2026-12-24T21:49 | self:claude-opus-5-6 | decision | owner queue, answered by that word: release the feedback fixes now as 0.11.0; the directive work-on-the-session-branch no longer waits for an owner trigger to move main and tags
 2026-12-24T21:51 | self:claude-opus-5-6 | decision | released 0.11.0 on my own judgment under the owner's standing word: main and tag v0.11.0 at f4199b4; suite 847 passed; memento 0.11.0 runs from the tag; matchtuner's records check 0 FAIL, 0 WARN on 0.10.1 and 0.11.0 alike
 2026-12-24T21:51 | self:claude-opus-5-6 | discovery | change add writes the first entry of an empty log right under its title, with no blank line between; the check passes it
+2026-12-24T21:53 | peer:personality--lead | receipt | personality runs 0.11.0 pinned at f4199b4 and dropped its fork; it needs neither the branch personality/directive-labels nor its worktree
+2026-12-24T21:53 | self:claude-opus-5-6 | decision | owner queue, solved: removed the fork's clean worktree and kept its branch at 0db0859, since personality's commits from 740c0af to the switch pin it; alternative: delete the branch here and on the remote
