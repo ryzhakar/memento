@@ -96,7 +96,7 @@ def stage_problems(command: str, sha: str, history: CodeHistory) -> list[str]:
     commands = history.stage_commands(sha)
     if not commands:
         return [f"{history.cli_module} at {sha} declares no command, so no stage can be checked there"]
-    if command not in commands:
+    if command not in commands and not history.declares_nested(sha, command):
         return [f"stage '{command}' is not a {history.cli_name} command at {sha} ({', '.join(sorted(commands))})"]
     return []
 

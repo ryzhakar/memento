@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from tests.conftest import commit_all, git, replace_once, run_memento
+from memento.measure.check import stage_problems
+from memento.measure.stages import CodeHistory
+from tests.conftest import commit_all, commit_tree, git, replace_once, run_memento
 from tests.measure.conftest import MEASUREMENT_LOG, MeasuredTree, add_entry, code, entry_spec, measurement_log, parsed_run, record_item, run_record
 
 FIRST_START = "2026-10-01T09:00:00+02:00"
@@ -104,3 +106,27 @@ def test_stages_are_checked_against_the_cli_module_the_project_block_names(measu
     assert findings(measured.root) == [f"FAIL  {MEASUREMENT_LOG}:1  cli/__main__.py at {measured.old} declares no command, so no stage can be checked there"]
     replace_once(measured.root, MEASUREMENT_LOG, f"sha: {measured.old}", f"sha: {head}")
     assert findings(measured.root) == [f"FAIL  {MEASUREMENT_LOG}:1  stage 'select' is not a cli command at {head} (other)"]
+
+
+NESTED_CLI = '''import typer
+
+
+def side_group() -> typer.Typer:
+    """A group."""
+    group = typer.Typer(name="inference")
+
+    @group.command("score")
+    def score_command() -> None:
+        """Score."""
+
+    return group
+'''
+
+
+def test_a_command_of_a_named_group_is_a_stage(measured: MeasuredTree) -> None:
+    (measured.root / "tool/side_cli.py").write_text(NESTED_CLI, encoding="utf-8")
+    sha = commit_tree(measured.root, "a command group")
+    history = CodeHistory(measured.root, "tool/__main__.py")
+    assert stage_problems("inference score", sha, history) == []
+    for unknown in ("inference export", "training score", "score", "tool score"):
+        assert stage_problems(unknown, sha, history) == [f"stage '{unknown}' is not a tool command at {sha} (build-store, run-audit, score-all, select)"]

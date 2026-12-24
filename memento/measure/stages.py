@@ -1,6 +1,7 @@
 """What git holds at a code state: whether a sha is a commit, whether a path exists there, and the commands its CLI module declares."""
 
 import ast
+import contextlib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -8,6 +9,8 @@ from memento.git import git_exit_status
 
 COMMAND_DECORATOR = "command"
 COMMAND_NAME_KEYWORD = "name"
+GROUP_CALLS = ("Typer", "add_typer")
+CLI_SOURCE = r"Typer\(|add_typer\(|\.command\("
 
 
 def declared_command_name(function: ast.FunctionDef, decorator: ast.expr) -> str | None:
@@ -28,6 +31,14 @@ def declared_commands(source: str) -> frozenset[str]:
     functions = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef)]
     names = (declared_command_name(function, decorator) for function in functions for decorator in function.decorator_list)
     return frozenset(name for name in names if name is not None)
+
+
+def declared_groups(source: str) -> frozenset[str]:
+    """Every command group a module's source names: the text `name=` of a `Typer(...)` or `add_typer(...)` call."""
+    calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
+    named = [call for call in calls if (call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)) in GROUP_CALLS]
+    values = [keyword.value for call in named for keyword in call.keywords if keyword.arg == COMMAND_NAME_KEYWORD]
+    return frozenset(value.value for value in values if isinstance(value, ast.Constant) and isinstance(value.value, str))
 
 
 @dataclass
@@ -57,3 +68,20 @@ class CodeHistory:
             shown = git_exit_status(self.root, "show", f"{sha}:{self.cli_module}")
             self.commands[sha] = declared_commands(shown.stdout.decode("utf-8")) if shown.returncode == 0 else frozenset()
         return self.commands[sha]
+
+    def package_sources(self, sha: str) -> list[str]:
+        """The source at sha of each module in the CLI's package that declares a command or a group."""
+        package = str(PurePosixPath(self.cli_module).parent)
+        listed = git_exit_status(self.root, "grep", "-lE", CLI_SOURCE, sha, "--", f"{package}/*.py").stdout.decode("utf-8").splitlines()
+        return [git_exit_status(self.root, "show", module).stdout.decode("utf-8") for module in listed]
+
+    def declares_nested(self, sha: str, command: str) -> bool:
+        """Whether the CLI's package at sha declares a command of several words: every word but the last a group's name, the last a command's."""
+        groups: set[str] = set()
+        commands: set[str] = set()
+        for source in self.package_sources(sha):
+            with contextlib.suppress(SyntaxError):
+                groups |= declared_groups(source)
+                commands |= declared_commands(source)
+        *outer, last = command.split()
+        return bool(outer) and last in commands and set(outer) <= groups - {self.cli_name}
