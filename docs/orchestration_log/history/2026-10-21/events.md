@@ -55,3 +55,7 @@
 2026-12-24T21:35 | self:claude-opus-5-6 | receipt | personality--lead, harbormaster--steward and claude-skills--instruction-smith answered the feedback broadcast with 9, 12 and 11 items; out still: dotfiles--machine-setup, manifestos--steward
 2026-12-24T21:35 | self:claude-opus-5-6 | decision | triage of the unsent feedback in docs/specs/feedback-2026-12.md: seven fixes built, the rest dropped or already possible
 2026-12-24T21:35 | self:claude-opus-5-6 | decision | owner queue, solved: no verbs for a project's own record kinds (queue, deferral, plan), asked for by three members, dropped under Goal 1's limit; alternative: one generic replace verb over any declared kind
+2026-12-24T21:47 | owner:Arthur Ryzhak | decision | work in silence; the owner is not present
+2026-12-24T21:47 | self:claude-opus-5-6 | receipt | manifestos--steward answered the feedback broadcast with 4 items; dotfiles--machine-setup alone is out, its silence read as nothing found
+2026-12-24T21:47 | self:claude-opus-5-6 | discovery | the seven fixes of the feedback triage stand on steward/session, unreleased; patdown on lead-omega's records fell from 1,836,526 to 2,753 bytes, on harbormaster's from 130,120 to 4,862
+2026-12-24T21:47 | self:claude-opus-5-6 | decision | owner queue, unsolved: release the feedback fixes as the next version and move main; personality keeps its fork and every member its workarounds until then
