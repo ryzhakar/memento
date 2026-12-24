@@ -4,10 +4,10 @@
 
 ### work-on-the-session-branch
 when    committing or pushing in this repository
-do      commit on the steward/session branch and push that branch after each commit; move main and tags only on a trigger the owner sets
-never   commit on main or push main on my own judgment
-why     the owner loaded the git-etiquette skill on me and said he is away, so main moves only by his trigger
-ground  owner ruling, 2026-10-22, the /agent-conduct:git-etiquette order recorded in docs/orchestration_log/history/2026-10-21/events.md
+do      commit on the steward/session branch and push that branch after each commit; release on my own judgment once the full suite and the check pass, moving main by a fast-forward push and tagging the release commit
+never   commit on main, rewrite it, or wait for the owner to sign off on a release
+why     the owner does not sign off on releases, and every member installs from main and its tags, so main holds released states only
+ground  owner ruling, 2026-12-24, "you can release things without me. i don't sign off on them.", recorded in docs/orchestration_log/history/2026-10-21/events.md; the branch itself from the owner ruling of 2026-10-22 in the same file
 
 ## code
 

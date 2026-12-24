@@ -59,3 +59,7 @@
 2026-12-24T21:47 | self:claude-opus-5-6 | receipt | manifestos--steward answered the feedback broadcast with 4 items; dotfiles--machine-setup alone is out, its silence read as nothing found
 2026-12-24T21:47 | self:claude-opus-5-6 | discovery | the seven fixes of the feedback triage stand on steward/session, unreleased; patdown on lead-omega's records fell from 1,836,526 to 2,753 bytes, on harbormaster's from 130,120 to 4,862
 2026-12-24T21:47 | self:claude-opus-5-6 | decision | owner queue, unsolved: release the feedback fixes as the next version and move main; personality keeps its fork and every member its workarounds until then
+2026-12-24T21:49 | owner:Arthur Ryzhak | decision | "you can release things without me. i don't sign off on them."
+2026-12-24T21:49 | self:claude-opus-5-6 | decision | owner queue, answered by that word: release the feedback fixes now as 0.11.0; the directive work-on-the-session-branch no longer waits for an owner trigger to move main and tags
+2026-12-24T21:51 | self:claude-opus-5-6 | decision | released 0.11.0 on my own judgment under the owner's standing word: main and tag v0.11.0 at f4199b4; suite 847 passed; memento 0.11.0 runs from the tag; matchtuner's records check 0 FAIL, 0 WARN on 0.10.1 and 0.11.0 alike
+2026-12-24T21:51 | self:claude-opus-5-6 | discovery | change add writes the first entry of an empty log right under its title, with no blank line between; the check passes it
