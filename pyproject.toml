@@ -5,8 +5,8 @@ description = "Typed reads and writes of a project's records, checked against th
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pydantic==2.12.5",
-    "pyyaml==6.0.3",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.5",
     "typer==0.24.1",
 ]
 
