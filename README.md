@@ -17,7 +17,7 @@ The schema shapes the records too. Its `labels` and `required_labels` are what a
 
 A refusal lands nothing, and its last line names `memento--steward`, the agent that keeps the tool, for when the refusal itself is wrong.
 
-Develop: `uv sync && uv run python -m pytest tests -q`. Needs Python 3.12 or newer.
+Develop: `uv sync && uv run python -m pytest tests -q -n 8`. Needs Python 3.12 or newer.
 
 ## Moving an older schema to the current shape
 
