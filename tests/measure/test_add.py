@@ -75,8 +75,8 @@ def test_a_transcribed_reading_is_stored_in_base_units_at_the_resolution_of_its_
     assert result.exit_code == 0, result.stderr
     readings = logged_document(measured)["items"][0]["readings"]
     assert readings == {
-        "wall": {"ns": 75600000000, "resolution_ns": 10000000},
-        "max_rss": {"bytes": 17270000000, "resolution_bytes": 10000000},
+        "wall": {"ns": 56700000000, "resolution_ns": 10000000},
+        "max_rss": {"bytes": 12340000000, "resolution_bytes": 10000000},
     }
 
 
@@ -91,9 +91,9 @@ def test_a_binary_unit_reading_rounds_to_whole_bytes_and_never_claims_a_finer_re
 
 
 def test_a_memory_text_with_no_stated_unit_is_kept_as_its_text(measured: MeasuredTree) -> None:
-    item = transcribed_item(measured, readings={"max_rss": {"unit_ambiguous": "17.27 GB"}})
+    item = transcribed_item(measured, readings={"max_rss": {"unit_ambiguous": "12.34 GB"}})
     assert add_entry(measured, entry_spec(measured, [item])).exit_code == 0
-    assert logged_document(measured)["items"][0]["readings"]["max_rss"] == {"unit_ambiguous": "17.27 GB"}
+    assert logged_document(measured)["items"][0]["readings"]["max_rss"] == {"unit_ambiguous": "12.34 GB"}
 
 
 def test_each_entry_takes_the_id_one_past_the_days_highest(measured: MeasuredTree) -> None:
@@ -122,15 +122,15 @@ def report_lines(row_line: int, total: int) -> str:
 def transcribed_refusals(tree: MeasuredTree) -> list[tuple[dict[str, Any], str]]:
     """Inline transcribed items each breaking one transcription rule, with the refusal each earns."""
     return [
-        (transcribed_item(tree, readings={"max_rss": "17.27"}), "item 1: max_rss reading '17.27' carries no unit; write '<number> <unit>' with one of B, kB, MB, GB, KiB, MiB, GiB (kB = 10^3 B, GB = 10^9 B, KiB = 2^10 B, GiB = 2^30 B)"),
-        (transcribed_item(tree, readings={"max_rss": "17.27 GiB"}), "item 1: max_rss reading '17.27 GiB' declares GiB; its raw text does not contain 'GiB'"),
-        (transcribed_item(tree, readings={"max_rss": "17.27 gigs"}), "item 1: max_rss reading '17.27 gigs' names unit 'gigs', not one of B, kB, MB, GB, KiB, MiB, GiB (kB = 10^3 B, GB = 10^9 B, KiB = 2^10 B, GiB = 2^30 B)"),
-        (transcribed_item(tree, readings={"max_rss": "17.270 GB"}), "item 1: max_rss reading '17.270 GB' has a finer resolution than its raw text, which prints 17.27"),
+        (transcribed_item(tree, readings={"max_rss": "12.34"}), "item 1: max_rss reading '12.34' carries no unit; write '<number> <unit>' with one of B, kB, MB, GB, KiB, MiB, GiB (kB = 10^3 B, GB = 10^9 B, KiB = 2^10 B, GiB = 2^30 B)"),
+        (transcribed_item(tree, readings={"max_rss": "12.34 GiB"}), "item 1: max_rss reading '12.34 GiB' declares GiB; its raw text does not contain 'GiB'"),
+        (transcribed_item(tree, readings={"max_rss": "12.34 gigs"}), "item 1: max_rss reading '12.34 gigs' names unit 'gigs', not one of B, kB, MB, GB, KiB, MiB, GiB (kB = 10^3 B, GB = 10^9 B, KiB = 2^10 B, GiB = 2^30 B)"),
+        (transcribed_item(tree, readings={"max_rss": "12.340 GB"}), "item 1: max_rss reading '12.340 GB' has a finer resolution than its raw text, which prints 12.34"),
         (transcribed_item(tree, readings={"max_rss": "17.28 GB"}), "item 1: max_rss reading '17.28 GB': its raw text prints no number equal to 17.28"),
         (transcribed_item(tree, readings={"max_rss": "about 17 GB"}), "item 1: max_rss reading 'about 17 GB' is not '<number> <unit>'"),
-        (transcribed_item(tree, readings={"wall": "75.60 s", "max_rss": {"unit_ambiguous": "17.3 GB"}}), "item 1: max_rss reading '17.3 GB' is not in its raw text"),
-        (transcribed_item(tree, readings={"wall": {"unit_ambiguous": "75.60 s"}}), "items.0.transcribed.item.run: metric 'wall' is duration, but its reading is UnitAmbiguous"),
-        (transcribed_item(tree, readings={"wall": "75.60 ns"}, raw="| 1 | 75.60 ns |\n"), "item 1: wall reading '75.60 ns' is finer than one nanosecond"),
+        (transcribed_item(tree, readings={"wall": "56.70 s", "max_rss": {"unit_ambiguous": "17.3 GB"}}), "item 1: max_rss reading '17.3 GB' is not in its raw text"),
+        (transcribed_item(tree, readings={"wall": {"unit_ambiguous": "56.70 s"}}), "items.0.transcribed.item.run: metric 'wall' is duration, but its reading is UnitAmbiguous"),
+        (transcribed_item(tree, readings={"wall": "56.70 ns"}, raw="| 1 | 56.70 ns |\n"), "item 1: wall reading '56.70 ns' is finer than one nanosecond"),
     ]
 
 
@@ -480,7 +480,7 @@ def test_a_summary_lands_inline_and_is_refused_from_a_run_record_file(measured: 
         "item": "summary",
         "statistic": "median",
         "n": 5,
-        "readings": {"max_rss": "17.27 GB"},
+        "readings": {"max_rss": "12.34 GB"},
         "raw": REPORT_RAW,
         "evidence": {"path": str(report), "sha256": sha256_of(report), "durability": "scratchpad"},
         "provenance": {"transcribed": {"source": str(report), "line": 5}},
@@ -488,7 +488,7 @@ def test_a_summary_lands_inline_and_is_refused_from_a_run_record_file(measured: 
     in_file = record_item(measured, "summary", run_record(measured.old, summary | {"readings": {"max_rss": {"bytes": 1, "resolution_bytes": 1}}}))
     assert_refused(measured, entry_spec(measured, [in_file]), "item 1: a run record file holds a parsed or observed run; a transcription is written inline under 'transcribed'")
     assert add_entry(measured, entry_spec(measured, [{"transcribed": run_record(measured.old, summary)}])).exit_code == 0
-    assert logged_document(measured)["items"][0]["readings"] == {"max_rss": {"bytes": 17270000000, "resolution_bytes": 10000000}}
+    assert logged_document(measured)["items"][0]["readings"] == {"max_rss": {"bytes": 12340000000, "resolution_bytes": 10000000}}
 
 
 def test_named_metrics_land_and_a_transcribed_rate_counts_per_its_time_unit(measured: MeasuredTree) -> None:
@@ -569,19 +569,19 @@ def test_a_run_record_throughput_its_raw_text_never_prints_is_refused(measured: 
     assert_refused(measured, entry_spec(measured, [item]), message)
 
 
-SAMPLED_READING = {"sampled_rss_max": {"bytes": 17270000000, "resolution_bytes": 10000000}}
+SAMPLED_READING = {"sampled_rss_max": {"bytes": 12340000000, "resolution_bytes": 10000000}}
 
 
 def test_a_sampled_rss_reading_whose_raw_text_states_no_interval_is_refused(measured: MeasuredTree) -> None:
     message = "item 1: item.run: reads sampled_rss_max, but its raw text states no sampling interval"
-    for raw in ("peak sampled rss 17.27 GB\n", "the interval is unknown\npeak sampled rss 17.27 GB\n"):
+    for raw in ("peak sampled rss 12.34 GB\n", "the interval is unknown\npeak sampled rss 12.34 GB\n"):
         item = parsed_item(measured, measured.old, raw=raw, readings=SAMPLED_READING)
         assert_refused(measured, entry_spec(measured, [item]), message)
 
 
 def test_a_sampled_rss_reading_lands_when_its_raw_text_states_the_interval(measured: MeasuredTree) -> None:
     for stated in ("interval_ms=500", "Interval: 5 s", "sampled at interval 5s", "sample_interval=5"):
-        item = parsed_item(measured, measured.old, raw=f"{stated}\npeak sampled rss 17.27 GB\n", readings=SAMPLED_READING)
+        item = parsed_item(measured, measured.old, raw=f"{stated}\npeak sampled rss 12.34 GB\n", readings=SAMPLED_READING)
         result = add_entry(measured, entry_spec(measured, [item]))
         assert result.exit_code == 0, (stated, result.stderr)
 
@@ -652,15 +652,15 @@ def test_a_run_record_reading_coarser_than_its_raw_text_prints_it_lands(measured
     readings = {"wall": {"ns": 57780000000, "resolution_ns": 100000000}, "max_rss": {"bytes": 18791546880, "resolution_bytes": 4096}}
     result = add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old, readings=readings)]))
     assert result.exit_code == 0, result.stderr
-    sampled = {"sampled_rss_max": {"bytes": 17270000000, "resolution_bytes": 100000000}}
-    item = parsed_item(measured, measured.old, raw="interval_ms=500\npeak 17.27 GB\n", readings=sampled)
+    sampled = {"sampled_rss_max": {"bytes": 12340000000, "resolution_bytes": 100000000}}
+    item = parsed_item(measured, measured.old, raw="interval_ms=500\npeak 12.34 GB\n", readings=sampled)
     assert add_entry(measured, entry_spec(measured, [item])).exit_code == 0
 
 
 def test_a_run_record_memory_reading_finer_than_its_raw_texts_resolution_is_refused(measured: MeasuredTree) -> None:
-    readings = {"sampled_rss_max": {"bytes": 17270000000, "resolution_bytes": 1}}
-    message = 'item 1: sampled_rss_max reading {"bytes": 17270000000, "resolution_bytes": 1} has a finer resolution than its raw text, which prints 17.27 GB on line 2'
-    assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw="interval_ms=500\npeak 17.27 GB\n", readings=readings)]), message)
+    readings = {"sampled_rss_max": {"bytes": 12340000000, "resolution_bytes": 1}}
+    message = 'item 1: sampled_rss_max reading {"bytes": 12340000000, "resolution_bytes": 1} has a finer resolution than its raw text, which prints 12.34 GB on line 2'
+    assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw="interval_ms=500\npeak 12.34 GB\n", readings=readings)]), message)
 
 
 BSD_BLOCK = "        0.15 real         0.14 user         0.03 sys\n   334823424  maximum resident set size\n"
@@ -722,12 +722,12 @@ def test_a_run_record_time_v_reading_in_the_wrong_unit_or_clock_is_refused(measu
         assert_refused(measured, entry_spec(measured, [item]), message)
 
 
-SAMPLED_RAW = "interval_ms=500\npeak 17.27 GB\n"
+SAMPLED_RAW = "interval_ms=500\npeak 12.34 GB\n"
 
 
 def test_a_run_record_reading_in_a_unit_other_than_the_one_printed_beside_its_number_is_refused(measured: MeasuredTree) -> None:
-    readings = {"sampled_rss_max": {"bytes": 17270000, "resolution_bytes": 10000}}
-    message = 'item 1: sampled_rss_max reading {"bytes": 17270000, "resolution_bytes": 10000} disagrees with its raw text, which prints 17.27 GB on line 2'
+    readings = {"sampled_rss_max": {"bytes": 12340000, "resolution_bytes": 10000}}
+    message = 'item 1: sampled_rss_max reading {"bytes": 12340000, "resolution_bytes": 10000} disagrees with its raw text, which prints 12.34 GB on line 2'
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=SAMPLED_RAW, readings=readings)]), message)
 
 
@@ -761,8 +761,8 @@ def test_a_run_record_named_reading_equal_to_a_number_on_another_line_is_refused
 
 
 def test_a_run_record_max_rss_and_wall_over_prose_that_prints_a_larger_unit_are_refused(measured: MeasuredTree) -> None:
-    raw = "peak 17.27 GB in 57.78 s\n"
-    megabytes = {"bytes": 17270000, "resolution_bytes": 10000}
+    raw = "peak 12.34 GB in 57.78 s\n"
+    megabytes = {"bytes": 12340000, "resolution_bytes": 10000}
     minutes = {"ns": 3466800000000, "resolution_ns": 600000000}
     for readings, key, instrument in (
         ({"max_rss": megabytes}, "max_rss", "`time -l` maximum resident set size in bytes or `time -v` in KiB, a max over reaped descendants"),
@@ -790,14 +790,14 @@ def inline_item(tree: MeasuredTree, raw: str, readings: dict[str, str]) -> dict[
 
 
 def test_an_inline_reading_whose_number_the_raw_text_prints_beside_another_unit_is_refused(measured: MeasuredTree) -> None:
-    item = inline_item(measured, "peak 17.27 GB, limit 3 MB\n", {"max_rss": "17.27 MB"})
-    message = "item 1: max_rss reading '17.27 MB': its raw text prints 17.27 beside GB, never beside MB"
+    item = inline_item(measured, "peak 12.34 GB, limit 3 MB\n", {"max_rss": "12.34 MB"})
+    message = "item 1: max_rss reading '12.34 MB': its raw text prints 12.34 beside GB, never beside MB"
     assert_refused(measured, entry_spec(measured, [item]), message)
 
 
 def test_inline_readings_over_other_units_the_raw_text_prints_beside_their_numbers_are_refused(measured: MeasuredTree) -> None:
     for raw, key, reading, printed_unit, declared in (
-        ("peak 17.27 MB, limit 3 GB\n", "max_rss", "17.27 GB", "MB", "GB"),
+        ("peak 12.34 MB, limit 3 GB\n", "max_rss", "12.34 GB", "MB", "GB"),
         ("wall 57.78 s (about 1 min)\n", "wall", "57.78 min", "s", "min"),
     ):
         message = f"item 1: {key} reading '{reading}': its raw text prints {reading.split()[0]} beside {printed_unit}, never beside {declared}"
@@ -806,8 +806,8 @@ def test_inline_readings_over_other_units_the_raw_text_prints_beside_their_numbe
 
 def test_inline_readings_land_when_their_number_is_printed_beside_the_declared_unit_or_beside_no_unit(measured: MeasuredTree) -> None:
     for raw, key, reading in (
-        ("peak 17.27 GB, 17.27 MB of it shared\n", "max_rss", "17.27 MB"),
-        ("| peak | 17.27 | GB |\n", "max_rss", "17.27 GB"),
+        ("peak 12.34 GB, 12.34 MB of it shared\n", "max_rss", "12.34 MB"),
+        ("| peak | 12.34 | GB |\n", "max_rss", "12.34 GB"),
         ("| wall | 57.78 | s |\n", "wall", "57.78 s"),
         ("wall 57.78 s (about 1 min)\n", "wall", "57.78 s"),
     ):
@@ -816,8 +816,8 @@ def test_inline_readings_land_when_their_number_is_printed_beside_the_declared_u
 
 
 def test_an_inline_reading_finer_than_the_print_beside_its_own_unit_is_refused_though_another_unit_prints_it_finer(measured: MeasuredTree) -> None:
-    item = inline_item(measured, "peak 17.27 GB (17.270 MB of it shared)\n", {"max_rss": "17.270 GB"})
-    message = "item 1: max_rss reading '17.270 GB' has a finer resolution than its raw text, which prints 17.27"
+    item = inline_item(measured, "peak 12.34 GB (12.340 MB of it shared)\n", {"max_rss": "12.340 GB"})
+    message = "item 1: max_rss reading '12.340 GB' has a finer resolution than its raw text, which prints 12.34"
     assert_refused(measured, entry_spec(measured, [item]), message)
 
 
@@ -841,8 +841,8 @@ def test_a_run_record_throughput_at_a_coarser_digit_than_the_print_over_a_larger
 
 
 def test_an_inline_summary_and_an_inline_rate_pair_their_number_with_the_unit_beside_it(measured: MeasuredTree) -> None:
-    summary = inline_summary(measured, "median peak 17.27 GB, limit 3 MB\n", {"max_rss": "17.27 MB"})
-    message = "item 1: max_rss reading '17.27 MB': its raw text prints 17.27 beside GB, never beside MB"
+    summary = inline_summary(measured, "median peak 12.34 GB, limit 3 MB\n", {"max_rss": "12.34 MB"})
+    message = "item 1: max_rss reading '12.34 MB': its raw text prints 12.34 beside GB, never beside MB"
     assert_refused(measured, entry_spec(measured, [summary]), message)
     rate = inline_item(measured, "draw rows 1,500.5/s over 3 min\n", {"throughput:rows": "1,500.5/min"})
     message = "item 1: throughput:rows reading '1,500.5/min': its raw text prints 1,500.5 beside s, never beside min"

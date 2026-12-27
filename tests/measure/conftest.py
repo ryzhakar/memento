@@ -56,9 +56,9 @@ REPORT_TEXT = """# A report
 
 | Point | Peak RSS (GB) | Wall (s) |
 |---|---|---|
-| 1 | 17.27 GB | 75.60 s |
+| 1 | 12.34 GB | 56.70 s |
 """
-REPORT_RAW = "| 1 | 17.27 GB | 75.60 s |\n"
+REPORT_RAW = "| 1 | 12.34 GB | 56.70 s |\n"
 WORLD = "shop-a.example × shop-b.example"
 INPUT_ADDRESS = "1ec1c72cc285e12cec252b24739064b1d87a5f016c506ea7625bbea119e8313f"
 
@@ -159,7 +159,7 @@ def transcribed_run(tree: MeasuredTree, started: str, ended: str, **fields: Any)
     report = tree.scratch / "report.md"
     run |= {
         "provenance": {"transcribed": {"source": str(report), "line": 5}},
-        "readings": {"wall": "75.60 s", "max_rss": "17.27 GB"},
+        "readings": {"wall": "56.70 s", "max_rss": "12.34 GB"},
         "raw": REPORT_RAW,
         "evidence": {"path": str(report), "sha256": sha256_of(report), "durability": "scratchpad"},
     }

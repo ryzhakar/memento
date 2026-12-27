@@ -13,7 +13,7 @@ measurement_group.command(
     help=(
         "Build one entry from an entry spec (question, subject, paths, data, design, items, supersedes; each item a "
         "'run_record: <file>' the run or log verb wrote, or a 'transcribed:' run or summary written inline with text "
-        "readings such as '17.27 GB'), lift machine and env from the items, validate it, allocate its id m-YYYYMMDD-NNN, "
+        "readings such as '12.34 GB'), lift machine and env from the items, validate it, allocate its id m-YYYYMMDD-NNN, "
         "and append it to the measurement log. Reads .claude/memento.yaml, the log, the spec, its run records, and git "
         "at every code sha. Prints '<log>: <id>'. Refuses: a reading with no unit, a unit or number its raw text lacks, a "
         "number its raw text prints only beside other closed units (a unit printed apart from its number, as in a "
