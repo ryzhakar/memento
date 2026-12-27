@@ -8,11 +8,12 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from memento import Refusal
 
 ACTOR_NAME = r"[\w.-]+"
+MODEL_NAME = r"[^|\s]+"
 ACTOR_FORMS = ("owner", "self", "agent:<name>", "tool:<name>")
 ACTOR_SPELLINGS = "owner[:<identity>], self[:<model>], subagent:<name>, peer:<name>, agent:<name> or tool:<name>"
 NAMED_ACTOR = re.compile(rf"(?P<role>agent|subagent|peer|tool):(?P<name>{ACTOR_NAME})")
 OWNER_ACTOR = re.compile(r"owner:(?P<identity>[^|\n]*[^|\s\n])")
-SELF_ACTOR = re.compile(rf"self:(?P<model>{ACTOR_NAME})")
+SELF_ACTOR = re.compile(rf"self:(?P<model>{MODEL_NAME})")
 FROZEN = ConfigDict(frozen=True, extra="forbid", strict=True, regex_engine="python-re")
 
 ActorName = Annotated[str, StringConstraints(pattern=rf"^{ACTOR_NAME}$")]

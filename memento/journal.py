@@ -10,7 +10,7 @@ import re
 import typer
 
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
-from memento.actor import ACTOR_NAME, Actor, Owner, Self_, parse_actor
+from memento.actor import MODEL_NAME, Actor, Owner, Self_, parse_actor
 from memento.clock import minute
 from memento.findings import split_entries
 from memento.journal_git import found_head
@@ -122,7 +122,7 @@ def stamped_actor(actor: Actor, environment: Environment) -> Actor:
         return Owner(identity=identity) if identity and "|" not in identity else actor
     if isinstance(actor, Self_) and actor.model is None:
         model = environment.model()
-        return Self_(model=model) if model and re.fullmatch(ACTOR_NAME, model) else actor
+        return Self_(model=model) if model and re.fullmatch(MODEL_NAME, model) else actor
     return actor
 
 

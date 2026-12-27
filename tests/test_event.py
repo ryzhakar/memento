@@ -256,6 +256,13 @@ def test_the_owner_is_stamped_with_the_git_identity_and_this_session_with_its_mo
     assert run_memento(record_tree, "check").exit_code == 0
 
 
+@pytest.mark.parametrize("model", ["zai-org/GLM-5.3", "bienenelfe-1:latest", "claude-opus-5-6[1m]"])
+def test_a_model_name_of_any_provider_stays_on_the_line(record_tree: Path, model: str) -> None:
+    run_memento(record_tree, "events", "add", "self", "decision", "built", model=model)
+    assert f"| self:{model} | decision | built\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
+    assert run_memento(record_tree, "check").exit_code == 0
+
+
 def test_an_actor_the_caller_already_spelled_in_full_is_left_as_written(record_tree: Path) -> None:
     run_memento(record_tree, "events", "add", "owner:Someone Else", "decision", "ruled", owner_identity="Arthur Ryzhak")
     assert "| owner:Someone Else | decision | ruled\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
