@@ -4,7 +4,7 @@ Typed reads and writes of a project's records, checked against the schema in the
 
 Run it from any directory inside the project's git checkout:
 
-    uvx --from git+https://github.com/ryzhakar/memento@v0.11.0 memento check
+    uvx --from git+https://github.com/ryzhakar/memento@v0.11.1 memento check
 
 The skills that teach agents to keep records with it ship as a plugin from this repository, at the same version:
 
@@ -14,6 +14,8 @@ The skills that teach agents to keep records with it ship as a plugin from this 
 `memento --help` lists the verbs. The project declares itself in `.claude/memento.yaml`: its kinds and their homes, and a top-level `project:` block holding the values memento cannot derive (ratification date, main branch, record space, code roots, history start file, measured CLI, commit type and subject word cap), and optionally `journal_corrections`: the owner-ruled commits the append-only history check skips, each a full `commit` sha and the `ruling` it rests on, an events path and minute that must resolve to an `owner | decision` line.
 
 The schema shapes the records too. Its `labels` and `required_labels` are what a directive carries (leave `ground` out and no ground is asked for), its `fields` and `required_fields` what a change-log entry carries, its `entry_labels` the paragraphs of a failure, its `columns` a results row. Two optional keys of the change kind: `uncapped_fields` names the fields `word_cap` does not count (`[INVALIDATES]` by default), and `merged: optional` takes an entry for a change no commit holds.
+
+A refusal lands nothing, and its last line names `memento--steward`, the agent that keeps the tool, for when the refusal itself is wrong.
 
 Develop: `uv sync && uv run python -m pytest tests -q`. Needs Python 3.12 or newer.
 
