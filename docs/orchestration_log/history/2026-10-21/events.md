@@ -74,3 +74,5 @@
 2026-12-27T20:50 | self:claude-opus-5-6 | discovery | this repository is public and its pushed journal names a team that asked another member to keep its name, counts and paths out of public records; asked that team's lead what it wants
 2026-12-27T20:50 | self:claude-opus-5-6 | decision | from now on the journal names no outside team and no path in its checkout, unless that team allows it
 2026-12-27T20:50 | self:claude-opus-5-6 | decision | owner queue, unsolved: whether to rewrite the public history to remove one team's name and folder paths, which needs a force-push of main and breaks every pin on a tag
+2026-12-27T20:53 | self:claude-opus-5-6 | receipt | the outside team's lead answered: keep its name, folder path and figures out of public places from now on; leave the pushed lines alone for now; it puts the question of the old lines to the owner once, for five public repositories
+2026-12-27T20:53 | self:claude-opus-5-6 | decision | owner queue, unsolved, now joint: rewrite the public histories of five repositories or leave them; whichever steward hears the owner's answer first tells that team's lead

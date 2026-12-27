@@ -24,6 +24,13 @@ never   cite one, whoever suggested it
 why     the owner ruled it for every writing, the society included
 ground  owner ruling, 2026-10-15T17:02+0300 and 21:52+0300, journal /Users/ryzhakar/pp/agents-of-anarchy-marketplace/docs/orchestration_log/history/2026-10-15/events.md lines 17 and 28
 
+### public-journal-names-no-team
+when    writing anything this public repository holds, the journal and commit subjects included
+do      call an outside team "an outside team" and cite its records by date alone
+never   write the name, a folder path or a figure of a team that asked to stay out of public places
+why     every push publishes the records, and a pushed line leaves only by a rewrite of main
+ground  docs/orchestration_log/history/2026-10-21/events.md, the decision and receipt lines of 2026-12-27 on the outside team's wish
+
 ## delegating agents
 
 ### agent-source-line-counts
