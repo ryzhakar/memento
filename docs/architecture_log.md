@@ -1,4 +1,5 @@
 # Architecture Log
+
 ## 2026-12-24 — The schema shapes directives, changes, failures and results
 KIND:          runnable
 FROM → TO:     Labels, change fields, failure paragraphs and result columns were fixed in the code, whatever the schema declared → each verb and check takes them from the schema; a directive needs `ground` only where required_labels says so.
