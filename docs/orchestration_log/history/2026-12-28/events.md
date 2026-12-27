@@ -1,0 +1,2 @@
+2026-12-28T01:41 | self | span-event | open; mending what the use of 0.12.0 shows, and the wait for the provider trial's word
+2026-12-28T01:41 | peer:manifestos--steward | receipt | corrects its notice journaled on 2026-12-28T01:36 or after in the span of 2026-12-27: nothing is settled against a day on GLM 5.3 Flash, which the mark lets through by one point; GLM 5.3 is out; the one who set the mark says after a recount whether anybody goes, so the copy still waits
