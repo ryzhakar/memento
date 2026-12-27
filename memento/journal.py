@@ -138,7 +138,7 @@ def refuse_clock_behind(stamp: str, events_text: str) -> None:
     """Refuse a line stamped before the events file's last line."""
     lines = events_text.splitlines()
     if lines and lines[-1][:MINUTE_WIDTH] > stamp:
-        raise Refusal(f"the clock reads {stamp}, before the events file's last line at {lines[-1][:MINUTE_WIDTH]}")
+        raise Refusal(f"the clock reads {stamp}, before the events file's last line at {lines[-1][:MINUTE_WIDTH]}; on a machine in another time zone, set TZ to the zone the journal is written in")
 
 
 def refuse_repeated_line(rendered: Sequence[str], events_text: str) -> None:

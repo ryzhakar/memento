@@ -65,7 +65,7 @@ def test_a_what_that_is_not_one_visible_line_is_refused(record_tree: Path, what:
 
 def test_a_clock_behind_the_events_files_last_line_is_refused(record_tree: Path) -> None:
     behind = datetime.fromisoformat("2026-10-01T09:09:59+02:00")
-    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10"
+    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10; on a machine in another time zone, set TZ to the zone the journal is written in"
     assert_refused(record_tree, message, "self", "decision", "x", now=behind)
 
 
@@ -220,7 +220,7 @@ def test_a_stdin_that_holds_no_line_is_refused(record_tree: Path) -> None:
 
 def test_a_clock_behind_the_events_files_last_line_refuses_the_whole_batch(record_tree: Path) -> None:
     behind = datetime.fromisoformat("2026-10-01T09:09:59+02:00")
-    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10"
+    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10; on a machine in another time zone, set TZ to the zone the journal is written in"
     assert_batch_refused(record_tree, message, VALID_FIRST_TWO, now=behind)
 
 

@@ -68,7 +68,7 @@ def test_opening_a_span_with_a_what_of_two_lines_is_refused(record_tree: Path) -
 
 def test_opening_a_span_with_a_clock_behind_the_newest_events_file_is_refused(record_tree: Path) -> None:
     close_open_span(record_tree)
-    message = "the clock reads 2026-10-01T17:59, before the events file's last line at 2026-10-01T18:00"
+    message = "the clock reads 2026-10-01T17:59, before the events file's last line at 2026-10-01T18:00; on a machine in another time zone, set TZ to the zone the journal is written in"
     behind = datetime.fromisoformat("2026-10-01T17:59:00+02:00")
     assert_refused_landing_nothing(record_tree, message, "events", "open", "x", now=behind)
 
@@ -209,7 +209,7 @@ def test_a_next_step_of_two_lines_is_refused(record_tree: Path) -> None:
 
 def test_closing_with_a_clock_behind_the_events_file_is_refused(record_tree: Path) -> None:
     behind = datetime.fromisoformat("2026-10-01T09:09:00+02:00")
-    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10"
+    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10; on a machine in another time zone, set TZ to the zone the journal is written in"
     assert_refused_landing_nothing(record_tree, message, "digest", "close", "s", "o", "n", now=behind)
 
 
@@ -440,7 +440,7 @@ def test_a_suffixed_span_alternates_apart_from_the_main_one(record_tree: Path) -
 
 def test_a_failure_with_a_clock_behind_the_events_file_is_refused(record_tree: Path) -> None:
     behind = datetime.fromisoformat("2026-10-01T09:09:00+02:00")
-    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10"
+    message = "the clock reads 2026-10-01T09:09, before the events file's last line at 2026-10-01T09:10; on a machine in another time zone, set TZ to the zone the journal is written in"
     assert_refused_landing_nothing(record_tree, message, "failure", "add", *FAILURE_PARTS, now=behind)
 
 
