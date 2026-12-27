@@ -6,3 +6,6 @@
 2026-12-28T01:50 | self:claude-opus-5-6 | discovery | patdown after a normal close and its commit lists the span's own two journal files as anomalies, reproduced on 0.12.0
 2026-12-28T01:50 | self:claude-opus-5-6 | decision | that fault is the copies' piece of work, so it stays unmended here until the day is over or called off; closest alternative: mend it now and find other work for the day
 2026-12-28T01:50 | peer:estafette--lead-omega | receipt | writes the ten questions on the frozen copy, two of them with "not found" as the right answer, and sends them tonight to the one who runs the day; nothing is awaited here
+2026-12-28T01:50 | self:claude-opus-5-6 | receipt | an outside team's ML lead: the copy's day waits, perhaps for good, since GLM 5.3 Flash took 2 of 48 steps that cannot be undone; it begins only if a sentence tried against that leaves none in 24 new situations; a proper release by the copy counts as no failure
+2026-12-28T01:50 | self:claude-opus-5-6 | receipt | told estafette--lead-omega that the ten questions have no hurry
+2026-12-28T01:50 | self:claude-opus-5-6 | decision | the patdown fault stays unmended until 2026-12-31 at the latest and is mended here then if the day has no date; a one-shot wake of this session is set for 10:17 that day; closest alternative: keep it for the day without a bound
