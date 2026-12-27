@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.conftest import FIXED_NOW, HISTORY, SCHEMA_PATH, commit_tree, git, replace_once, run_memento, tree_bytes
+from tests.conftest import FIXED_NOW, HISTORY, KEEPER, SCHEMA_PATH, commit_tree, git, replace_once, run_memento, tree_bytes
 from tests.test_journal import FAILURE_PARTS, assert_refused_landing_nothing, check_findings, close_open_span, commit_recipes_at, rewrite_schema
 
 DAY = f"{HISTORY}/2026-10-01"
@@ -103,7 +103,7 @@ def test_an_omitted_span_with_several_open_is_refused_naming_every_open_span(rec
     open_side(record_tree)
     before = tree_bytes(record_tree)
     result = run_memento(record_tree, *verb)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {SEVERAL_OPEN}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {SEVERAL_OPEN}\n" + KEEPER)
     assert tree_bytes(record_tree) == before
 
 
@@ -198,7 +198,7 @@ def test_the_baseline_of_a_named_span_is_the_newest_close_block_of_its_own_sessi
     assert (side.exit_code, side.stdout.splitlines()[-1]) == (0, "next    rest")
     assert run_memento(record_tree, "digest", "baseline", "--span", MAIN).stdout == ""
     refused = run_memento(record_tree, "digest", "baseline", "--span", "2026-10-01-nope")
-    assert (refused.exit_code, refused.stderr) == (1, "refused: span 2026-10-01-nope has no events file\n")
+    assert (refused.exit_code, refused.stderr) == (1, "refused: span 2026-10-01-nope has no events file\n" + KEEPER)
 
 
 def test_a_suffixed_span_opened_while_open_fails_the_alternation_in_its_own_file_alone(record_tree: Path) -> None:
@@ -363,7 +363,7 @@ def test_a_suffixed_span_is_written_from_a_linked_worktree_in_its_own_tree(recor
 def test_the_main_span_still_refuses_in_a_linked_worktree(linked: Path, command: tuple[str, ...]) -> None:
     before = tree_bytes(linked)
     result = run_memento(linked, *command)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {ROOT_ONLY.format(worktree=linked)}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {ROOT_ONLY.format(worktree=linked)}\n" + KEEPER)
     assert tree_bytes(linked) == before
 
 
@@ -371,7 +371,7 @@ def test_a_linked_worktree_with_its_suffixed_span_and_the_main_one_open_needs_th
     open_side_result = run_memento(linked, "events", "open", "--suffix", "side", "a", "side", "span")
     assert open_side_result.exit_code == 0
     result = run_memento(linked, "events", "add", "self", "decision", "x")
-    assert (result.exit_code, result.stderr) == (1, f"refused: {SEVERAL_OPEN}\n")
+    assert (result.exit_code, result.stderr) == (1, f"refused: {SEVERAL_OPEN}\n" + KEEPER)
 
 
 def test_a_root_checkout_still_writes_the_main_span(record_tree: Path) -> None:
@@ -476,7 +476,7 @@ def test_a_span_the_environment_names_that_is_not_open_is_refused_as_the_option_
     before = tree_bytes(record_tree)
     monkeypatch.setenv(SPAN_VARIABLE, named)
     result = run_memento(record_tree, "events", "add", "self", "decision", "x")
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert tree_bytes(record_tree) == before
 
 

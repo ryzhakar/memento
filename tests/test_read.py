@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import HISTORY, commit_tree, git, replace_once, run_memento
+from tests.conftest import HISTORY, KEEPER, commit_tree, git, replace_once, run_memento
 
 OPEN_EVENTS_FILE = f"{HISTORY}/2026-10-01/events.md"
 EVENING = datetime.fromisoformat("2026-10-01T19:00:00+02:00")
@@ -95,7 +95,7 @@ def test_patdown_takes_the_later_written_of_close_blocks_stamped_one_minute_as_i
 def test_patdown_where_head_names_no_commit_is_refused(record_tree: Path) -> None:
     git(record_tree, "checkout", "-q", "--orphan", "unborn")
     result = run_memento(record_tree, "patdown")
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: HEAD names no commit yet; git status has nothing to measure against\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: HEAD names no commit yet; git status has nothing to measure against\n" + KEEPER)
 
 
 def test_patdown_stays_short_however_long_the_span_and_the_history(record_tree: Path) -> None:

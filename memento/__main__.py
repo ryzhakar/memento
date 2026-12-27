@@ -78,7 +78,7 @@ def print_version(asked: bool) -> None:
 def options(
     _version: bool = typer.Option(False, "--version", is_eager=True, callback=print_version, help="Print the version and exit; works outside a project."),
 ) -> None:
-    """Typed reads and writes of a project's records, checked against its schema."""
+    """Typed reads and writes of a project's records, checked against its schema. If a refusal is wrong, tell memento--steward."""
 
 
 def refuse_unborn_repository(root: Path) -> None:

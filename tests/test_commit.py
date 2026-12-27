@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import HISTORY, git, replace_once, run_memento
+from tests.conftest import HISTORY, KEEPER, git, replace_once, run_memento
 from tests.test_journal import FAILURE_PARTS
 
 OPEN_EVENTS_FILE = f"{HISTORY}/2026-10-01/events.md"
@@ -44,7 +44,7 @@ def assert_commit_refused(root: Path, message: str, *args: str) -> None:
     """Assert `commit` refuses with this message on stderr alone and leaves HEAD and the working tree's status as they were."""
     before = head_state(root)
     result = run_memento(root, "commit", *args)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert head_state(root) == before
 
 

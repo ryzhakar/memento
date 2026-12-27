@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from memento.changelog import ChangeShape, EntryShapeError, change_shape, parse_entry_text, parse_raw_entry, split_log
-from tests.conftest import FIXTURES, commit_tree, fixture_schema, git, replace_once, run_memento
+from tests.conftest import FIXTURES, KEEPER, commit_tree, fixture_schema, git, replace_once, run_memento
 
 SAMPLE_LOG = FIXTURES / "change_log.md"
 REQUIRED_ENTRY = {
@@ -492,7 +492,7 @@ def test_supersede_refuses_the_cap_broken_after_the_addition(record_tree: Path) 
     long_by = " ".join(f"word{i}" for i in range(400))
     result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", long_by)
     assert result.exit_code == 1
-    assert result.stderr == "refused: 417 words outside INVALIDATES, over 300\n"
+    assert result.stderr == "refused: 417 words outside INVALIDATES, over 300\n" + KEEPER
 
 
 def test_supersede_refuses_several_matches(record_tree: Path) -> None:
@@ -1008,7 +1008,7 @@ def test_repair_refuses_a_replacement_whose_merged_sha_is_not_on_main(record_tre
     entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=unmerged)
     before = log_text(record_tree)
     result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {unmerged} is not on main; an entry is written after its change is merged\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {unmerged} is not on main; an entry is written after its change is merged\n" + KEEPER)
     assert log_text(record_tree) == before
 
 
@@ -1062,7 +1062,7 @@ def assert_set_refused(root: Path, message: str, *args: str) -> None:
     """Assert `change set` refuses with this message on stderr alone and leaves the change log's bytes untouched."""
     before = (root / "docs/architecture_log.md").read_bytes()
     result = run_memento(root, "change", "set", *args)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert (root / "docs/architecture_log.md").read_bytes() == before
 
 
@@ -1209,3 +1209,12 @@ def test_change_set_of_another_field_asks_no_merged_proof_of_its_value(record_tr
     result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, "EVIDENCE", f"commit {unmerged}")
     assert result.exit_code == 0
     assert f"EVIDENCE:      commit {unmerged}\n" in log_text(record_tree)
+
+
+def test_the_first_entry_of_an_empty_log_stands_one_blank_line_under_the_title(record_tree: Path) -> None:
+    (record_tree / "docs/architecture_log.md").write_text("# Architecture Log\n", encoding="utf-8")
+    commit_tree(record_tree, "an empty log")
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="The first change", merged=head_sha(record_tree))
+    result = run_memento(record_tree, "change", "add", str(entry_path))
+    assert result.exit_code == 0, result.stderr
+    assert (record_tree / "docs/architecture_log.md").read_text(encoding="utf-8").startswith("# Architecture Log\n\n## ")

@@ -8,7 +8,7 @@ import pytest
 import typer.main
 
 from memento.__main__ import app
-from tests.conftest import assert_quiet_write, fixture_schema, git, replace_once, run_memento
+from tests.conftest import KEEPER, assert_quiet_write, fixture_schema, git, replace_once, run_memento
 from tests.test_changelog import FROZEN_BASE_PREFIX, break_frozen_base_entry, head_sha, log_text, set_change_budget, write_entry_yaml
 from tests.test_journal import FAILURE_PARTS
 from tests.test_living import ROW_YAML, RULE_YAML, row_data, write_yaml
@@ -187,4 +187,4 @@ def test_the_same_write_verb_without_quiet_prints_its_result(record_tree: Path, 
 def test_a_refusal_under_quiet_still_prints_on_stderr_and_exits_one(record_tree: Path, arguments: tuple[str, ...], message: str) -> None:
     (record_tree / "notes.txt").write_text("x\n", encoding="utf-8")
     result = run_memento(record_tree, *arguments, QUIET)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)

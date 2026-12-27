@@ -1,7 +1,7 @@
 """Living records, corrected in place: charter, map, directives, results, facts, recipes and specs."""
 
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path

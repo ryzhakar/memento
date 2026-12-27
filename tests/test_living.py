@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from memento.living import DIRECTIVE_WIDTH
-from tests.conftest import FIXED_NOW, FIXTURES, build_record_tree, commit_all, fixture_schema, git, replace_once, run_memento
+from tests.conftest import FIXED_NOW, FIXTURES, KEEPER, build_record_tree, commit_all, fixture_schema, git, replace_once, run_memento
 
 RULE_YAML = "rule.yaml"
 ABSENT = object()
@@ -31,7 +31,7 @@ def assert_refused(root: Path, message: str, *args: str) -> None:
     before = (root / "docs/conventions.md").read_bytes()
     before_results = (root / "docs/results.md").read_bytes()
     result = run_memento(root, *args)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert (root / "docs/conventions.md").read_bytes() == before
     assert (root / "docs/results.md").read_bytes() == before_results
 
@@ -958,9 +958,9 @@ def test_map_add_gives_a_declared_kind_without_a_row_its_row(record_tree: Path) 
     assert (result.exit_code, result.stdout) == (0, ".claude/memento-map.md: runbook\n")
     assert (record_tree / ".claude/memento-map.md").read_text(encoding="utf-8").endswith("| docs/runbooks/ | runbook | need | how to run things |\n")
     again = run_memento(record_tree, "map", "add", "runbook", "again")
-    assert again.stderr == "refused: kind runbook already has a row in .claude/memento-map.md; the map carries exactly one\n"
+    assert again.stderr == "refused: kind runbook already has a row in .claude/memento-map.md; the map carries exactly one\n" + KEEPER
     unknown = run_memento(record_tree, "map", "add", "nothing", "x")
-    assert unknown.stderr == "refused: kind 'nothing' is not declared in the schema\n"
+    assert unknown.stderr == "refused: kind 'nothing' is not declared in the schema\n" + KEEPER
 
 
 def test_a_living_record_verb_lands_in_a_linked_worktree(record_tree: Path, tmp_path: Path) -> None:

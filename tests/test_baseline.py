@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.conftest import commit_tree, run_memento
+from tests.conftest import KEEPER, commit_tree, run_memento
 
 BASELINE = """# Baseline — the state this project is expected to be in
 
@@ -61,12 +61,12 @@ def test_set_adds_a_row_after_the_last_one(record_tree: Path) -> None:
 def test_set_refuses_a_state_holding_a_pipe(record_tree: Path) -> None:
     result = run_memento(with_baseline(record_tree), "baseline", "set", "Review", "a | b", "--by", "Claude")
     assert (result.exit_code, result.stdout) == (1, "")
-    assert result.stderr == "refused: state must be one non-empty line without '|'\n"
+    assert result.stderr == "refused: state must be one non-empty line without '|'\n" + KEEPER
 
 
 def test_set_refuses_a_schema_without_the_kind(record_tree: Path) -> None:
     result = run_memento(record_tree, "baseline", "set", "Review", "Closed.", "--by", "Claude")
-    assert result.stderr == "refused: the schema declares no 'baseline' kind\n"
+    assert result.stderr == "refused: the schema declares no 'baseline' kind\n" + KEEPER
 
 
 def test_set_under_quiet_lands_its_write_and_prints_nothing(record_tree: Path) -> None:

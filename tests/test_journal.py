@@ -15,7 +15,7 @@ from memento.journal_shapes import CLOSE_HEADING, entry_text, failure_shape, par
 from memento.schema import KNOWN_EVENT_ROUTES
 from memento.git import git_exit_status
 from memento.store import Store
-from tests.conftest import FIXED_NOW, HISTORY, SCHEMA_PATH, commit_tree, fixture_schema, git, replace_once, run_memento
+from tests.conftest import FIXED_NOW, HISTORY, KEEPER, SCHEMA_PATH, commit_tree, fixture_schema, git, replace_once, run_memento
 
 CLOSED_DAY_EVENTS = f"{HISTORY}/2026-09-30/events.md"
 OPEN_DAY = f"{HISTORY}/2026-10-01"
@@ -52,7 +52,7 @@ def assert_refused_landing_nothing(root: Path, message: str, *args: str, now: da
     """Assert a verb refuses with this message on stderr alone and leaves every journal file as it was."""
     before = journal_bytes(root)
     result = run_memento(root, *args, now=now)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert journal_bytes(root) == before
 
 

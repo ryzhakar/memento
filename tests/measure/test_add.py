@@ -8,7 +8,7 @@ import yaml
 
 from memento.__main__ import CHECKS
 from memento.findings import Corpus, Finding, fail
-from tests.conftest import commit_all, git, replace_once, run_memento
+from tests.conftest import KEEPER, commit_all, git, replace_once, run_memento
 from tests.measure.conftest import (
     MEASUREMENT_LOG,
     REPORT_RAW,
@@ -66,7 +66,7 @@ def assert_refused(tree: MeasuredTree, spec: dict[str, Any], message: str) -> No
     """Assert `measurement add` refuses with this message on stderr alone and leaves the log's bytes untouched."""
     before = (tree.root / MEASUREMENT_LOG).read_bytes()
     result = add_entry(tree, spec)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert (tree.root / MEASUREMENT_LOG).read_bytes() == before
 
 
@@ -364,7 +364,7 @@ def test_an_entry_whose_landing_would_add_a_records_failure_is_refused(measured:
 
     spec_path = write_yaml(measured.root / SPEC_DIRECTORY / "entry.yaml", entry_spec(measured, [parsed_item(measured, measured.old)]))
     result = run_memento(measured.root, "measurement", "add", str(spec_path), checks=(*CHECKS, check_empty_log))
-    assert (result.exit_code, result.stderr) == (1, f"refused: the change adds 1 FAIL: {MEASUREMENT_LOG}  the log holds a document\n")
+    assert (result.exit_code, result.stderr) == (1, f"refused: the change adds 1 FAIL: {MEASUREMENT_LOG}  the log holds a document\n" + KEEPER)
     assert measurement_log(measured) == ""
 
 
@@ -411,7 +411,7 @@ def assert_void_refused(tree: MeasuredTree, message: str, target: str, **options
     """Assert `measurement void` refuses with this message and leaves the log's bytes untouched."""
     before = (tree.root / MEASUREMENT_LOG).read_bytes()
     result = void(tree, target, **options)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert (tree.root / MEASUREMENT_LOG).read_bytes() == before
 
 
@@ -524,7 +524,7 @@ def test_a_void_whose_landing_would_add_a_records_failure_is_refused(measured: M
 
     before = measurement_log(measured)
     result = run_memento(measured.root, "measurement", "void", "m-20261001-001", "--reason", "r", "--evidence", EVIDENCE, checks=(*CHECKS, check_no_void))
-    assert (result.exit_code, result.stderr) == (1, f"refused: the change adds 1 FAIL: {MEASUREMENT_LOG}  the log holds a void\n")
+    assert (result.exit_code, result.stderr) == (1, f"refused: the change adds 1 FAIL: {MEASUREMENT_LOG}  the log holds a void\n" + KEEPER)
     assert measurement_log(measured) == before
 
 

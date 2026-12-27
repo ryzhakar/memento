@@ -450,6 +450,8 @@ def append_entry(environment: Environment, entry_path: Path) -> str:
     if place < len(raws):
         entry = with_closing_seam(entry)
     before = list(raws[:place])
+    if not raws:
+        prefix = prefix.rstrip("\n") + "\n\n"
     if before:
         before[-1] = with_closing_seam(parse_raw_entry(before[-1], shape)).render(width=shape.width)
     new_text = "".join([prefix, *before, entry.render(width=shape.width), *raws[place:]])

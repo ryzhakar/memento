@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from memento.store import Store
 
 REFUSED_EXIT_CODE = 1
+KEEPER_LINE = "if this refusal is wrong, tell memento--steward: the command and this message are enough"
 QUIET_HELP = "Print nothing on success; a refusal still prints on stderr and exits 1."
 
 
@@ -36,6 +37,11 @@ class Environment:
     model: Callable[[], str | None] = lambda: None
 
 
+def report_refusal(message: str) -> None:
+    """Print a refusal on stderr, and under it the line that says whom to tell when it is wrong."""
+    typer.echo(f"refused: {message}\n{KEEPER_LINE}", err=True)
+
+
 @contextmanager
 def refusals_reported() -> Iterator[None]:
     """Turn a refusal, or a schema key the schema lacks, into its message on stderr and exit status 1."""
@@ -44,10 +50,10 @@ def refusals_reported() -> Iterator[None]:
     try:
         yield
     except Refusal as refusal:
-        typer.echo(f"refused: {refusal}", err=True)
+        report_refusal(str(refusal))
         raise typer.Exit(REFUSED_EXIT_CODE) from refusal
     except SchemaKeyError as missing:
-        typer.echo(f"refused: the schema does not declare the key {missing}; run `memento check` to see what it lacks", err=True)
+        report_refusal(f"the schema does not declare the key {missing}; run `memento check` to see what it lacks")
         raise typer.Exit(REFUSED_EXIT_CODE) from missing
 
 

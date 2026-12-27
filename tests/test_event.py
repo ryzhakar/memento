@@ -12,7 +12,7 @@ from memento import Environment
 from memento.__main__ import CHECKS, app
 from memento.git import git_exit_status
 from memento.store import Store
-from tests.conftest import FIXED_NOW, HISTORY, git, replace_once, run_memento
+from tests.conftest import FIXED_NOW, HISTORY, KEEPER, git, replace_once, run_memento
 
 OPEN_EVENTS_FILE = f"{HISTORY}/2026-10-01/events.md"
 
@@ -29,7 +29,7 @@ def assert_refused(root: Path, message: str, *args: str, now: datetime = FIXED_N
     """Assert `events add` refuses with this message on stderr alone and leaves the open events file's bytes untouched."""
     before = (root / OPEN_EVENTS_FILE).read_bytes()
     result = run_memento(root, "events", "add", *args, now=now)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert (root / OPEN_EVENTS_FILE).read_bytes() == before
 
 
@@ -91,7 +91,7 @@ def test_an_event_with_no_events_file_under_history_is_refused(record_tree: Path
     for events_file in (record_tree / HISTORY).glob("*/events.md"):
         events_file.unlink()
     result = run_memento(record_tree, "events", "add", "self", "decision", "x")
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: no span is open; 'memento events open <what>'\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: no span is open; 'memento events open <what>'\n" + KEEPER)
 
 
 def test_a_span_event_neither_opening_nor_closing_leaves_the_span_open(record_tree: Path) -> None:
@@ -145,7 +145,7 @@ def test_a_schema_declaring_its_own_kind_without_its_required_fields_is_refused(
     replace_once(record_tree, ".claude/memento.yaml", "kinds:\n", "kinds:\n  ledger:\n    home: docs/ledger.md\n    load: need\n")
     result = run_memento(record_tree, "events", "add", "self", "decision", "x")
     assert (result.exit_code, result.stdout) == (1, "")
-    assert result.stderr == "refused: schema's own kind ledger lacks ['tier', 'verification']; amend the module with the schema\n"
+    assert result.stderr == "refused: schema's own kind ledger lacks ['tier', 'verification']; amend the module with the schema\n" + KEEPER
 
 
 def record_lock_held_elsewhere(root: Path) -> bool:
@@ -191,7 +191,7 @@ def assert_batch_refused(root: Path, message: str, stdin: str, *args: str, now: 
     """Assert `events add --stdin` refuses with this message on stderr alone and lands none of the batch."""
     before = (root / OPEN_EVENTS_FILE).read_bytes()
     result = run_memento(root, "events", "add", "--stdin", *args, now=now, stdin=stdin)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {message}\n" + KEEPER)
     assert (root / OPEN_EVENTS_FILE).read_bytes() == before
 
 
@@ -233,7 +233,7 @@ def test_stdin_beside_positional_words_is_refused(record_tree: Path, positional:
 def test_no_stdin_and_fewer_than_actor_kind_and_what_is_refused(record_tree: Path, positional: tuple[str, ...]) -> None:
     before = (record_tree / OPEN_EVENTS_FILE).read_bytes()
     result = run_memento(record_tree, "events", "add", *positional)
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: give an actor, a kind and a what, or --stdin\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: give an actor, a kind and a what, or --stdin\n" + KEEPER)
     assert (record_tree / OPEN_EVENTS_FILE).read_bytes() == before
 
 

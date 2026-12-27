@@ -18,7 +18,7 @@ from memento.project import (
     spec_archive_path,
     spec_path,
 )
-from tests.conftest import HISTORY, SCHEMA_PATH, commit_tree, run_memento
+from tests.conftest import HISTORY, KEEPER, SCHEMA_PATH, commit_tree, run_memento
 
 OTHER_HOMES: dict[str, Any] = {
     "kinds": {
@@ -52,20 +52,20 @@ def test_a_schema_without_a_project_block_is_refused(record_tree: Path) -> None:
     del schema["project"]
     (record_tree / SCHEMA_PATH).write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding="utf-8")
     result = run_memento(record_tree, "check")
-    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: .claude/memento.yaml declares no 'project:' block\n")
+    assert (result.exit_code, result.stdout, result.stderr) == (1, "", "refused: .claude/memento.yaml declares no 'project:' block\n" + KEEPER)
 
 
 def test_a_project_key_memento_does_not_know_is_refused(record_tree: Path) -> None:
     rewrite_project(record_tree, unexpected="x")
     result = run_memento(record_tree, "check")
     assert (result.exit_code, result.stdout) == (1, "")
-    assert result.stderr == "refused: .claude/memento.yaml 'project:' block does not fit: unexpected: Extra inputs are not permitted\n"
+    assert result.stderr == "refused: .claude/memento.yaml 'project:' block does not fit: unexpected: Extra inputs are not permitted\n" + KEEPER
 
 
 def test_a_missing_project_key_is_refused_by_name(record_tree: Path) -> None:
     rewrite_project(record_tree, main_branch=None)
     result = run_memento(record_tree, "check")
-    assert result.stderr == "refused: .claude/memento.yaml 'project:' block does not fit: main_branch: Field required\n"
+    assert result.stderr == "refused: .claude/memento.yaml 'project:' block does not fit: main_branch: Field required\n" + KEEPER
 
 
 def test_a_ratification_date_that_is_no_date_is_refused(record_tree: Path) -> None:

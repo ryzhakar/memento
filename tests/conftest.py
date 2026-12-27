@@ -10,12 +10,13 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from memento import Environment
+from memento import KEEPER_LINE, Environment
 from memento.__main__ import CHECKS, app
 from memento.findings import Check
 from memento.git import git_exit_status
 from memento.store import Store
 
+KEEPER = f"{KEEPER_LINE}\n"
 FIXTURES = Path(__file__).parent / "fixtures"
 FIXTURE_SCHEMA = FIXTURES / "memento.yaml"
 SCHEMA_PATH = ".claude/memento.yaml"
