@@ -95,7 +95,7 @@ Let that file stand in place of the shipped default entire; never fill a gap in 
 
 Let `schema-resolution` settle which schema is in force from here on; never resolve one by hand.
 
-If `uv` is available, `memento init` is the recommended way to start: it writes the configuration file, the charter stub, the map and a stub of every kind from the owner's answers (`--owner`, `--code-root`, `--commit-type`, `--words`, `--ratified-on`), refuses to overwrite anything, and commits nothing, so the project passes `memento check` once those files are committed. Without it, write the same files from the shipped default.
+If `uv` is available, `memento init` is the recommended way to start: it writes the configuration file, the charter stub, the map and a stub of every kind from the owner's answers (`--owner`, `--code-root`, `--commit-type`, `--words`, `--ratified-on`, and, where the owner stated a goal, `--goal` with the owner's own words, `--goal-ground` with who said them, when, and where they stand, and `--goal-evidence` where the owner named what shows it reached), refuses to overwrite anything, and commits nothing, so the project passes `memento check` once those files are committed. Without it, write the same files from the shipped default.
 
 Change only the homes the owner chose to differ, then check the file; never leave a schema unchecked.
 </write-the-configuration>
@@ -129,7 +129,7 @@ Write every charter entry through `record-writing`; never write one another way.
 
 Write the statement of the reader's condition into the charter: each conversation opens with no memory of the one before, and what the project wrote down is the whole of what carries; never leave that statement out.
 
-Carry the goal into the charter through `record-promotion`; never write a goal into the charter another way.
+Carry the goal into the charter through `record-promotion`, or by `memento init --goal` where that verb writes the charter; never write a goal into the charter another way.
 
 Write one directive — a standing instruction carrying its ground, the reason it cites — opening every stretch of work with `memento:init`; never write a second opening directive.
 

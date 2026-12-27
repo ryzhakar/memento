@@ -3,6 +3,7 @@
 import subprocess
 import sys
 
+import pytest
 import yaml
 from pathlib import Path
 
@@ -92,3 +93,48 @@ def test_the_scaffold_declares_none_of_the_five_kinds_only_the_first_project_use
 
     declared = yaml.safe_load(shipped_default())["kinds"]
     assert not {"results", "string_recipes", "label_audit", "label_defects", "report"} & declared.keys()
+
+
+GOAL = 'keep the photo archive whole, {sorted} & "found" at once'
+GROUND = "owner, 2026-12-27, typed to the contact; that session's journal, line 12"
+
+
+def test_init_quotes_the_owners_words_as_a_standing_goal_that_passes_the_check(tmp_path: Path) -> None:
+    root = fresh_repository(tmp_path)
+    done = run(root, "init", "--name", "archive", "--goal", GOAL, "--goal-ground", GROUND)
+    assert done.returncode == 0, done.stderr
+    charter = (root / "CLAUDE.md").read_text()
+    assert "### Goal 1 · archive · standing · active\n" in charter
+    assert f'- object: "{GOAL}"\n- ground: {GROUND}\n- constraints: none stated by the owner.\n' in charter
+    assert "None stated by the owner.\n\n## Prime directives" not in charter
+    commit_all(root)
+    checked = run(root, "check")
+    assert "records: 0 FAIL, 0 WARN" in checked.stdout, checked.stdout
+
+
+def test_a_goal_with_evidence_is_finite_and_passes_the_check(tmp_path: Path) -> None:
+    root = fresh_repository(tmp_path)
+    assert run(root, "init", "--goal", GOAL, "--goal-ground", GROUND, "--goal-evidence", "a restore of every photo").returncode == 0
+    charter = (root / "CLAUDE.md").read_text()
+    assert "· finite · active" in charter
+    assert "- evidence: a restore of every photo\n- ground:" in charter
+    commit_all(root)
+    assert "records: 0 FAIL, 0 WARN" in run(root, "check").stdout
+
+
+@pytest.mark.parametrize(
+    ("options", "named"),
+    [
+        (["--goal", GOAL], "--goal needs --goal-ground"),
+        (["--goal", GOAL, "--goal-ground", "the owner said so"], "--goal needs --goal-ground"),
+        (["--goal-ground", GROUND], "give the owner's words in --goal"),
+        (["--goal", "two\nlines", "--goal-ground", GROUND], "--goal takes one line"),
+        (["--goal", " ", "--goal-ground", GROUND], "--goal takes one line"),
+    ],
+)
+def test_init_refuses_a_goal_of_unnamed_origin_and_writes_nothing(tmp_path: Path, options: list[str], named: str) -> None:
+    root = fresh_repository(tmp_path)
+    done = run(root, "init", *options)
+    assert done.returncode == 1
+    assert named in done.stderr
+    assert not (root / "CLAUDE.md").exists()

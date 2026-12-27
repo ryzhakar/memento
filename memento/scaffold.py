@@ -1,5 +1,6 @@
 """`memento init`: write a new project's schema and the stub record of every kind, so `memento check` passes once its files are committed."""
 
+import re
 from datetime import date, timedelta
 from importlib import resources
 from pathlib import Path
@@ -31,7 +32,7 @@ Each session opens with no memory of the last. What is written here and in the r
 
 ## Goals
 
-None stated by the owner.
+{goal}
 
 ## Prime directives
 
@@ -42,6 +43,9 @@ None stated by the owner.
 - Record map: `.claude/memento-map.md`.
 - On need: `docs/capabilities.md` (what the system is and does).
 """
+NO_GOAL = "None stated by the owner."
+UNSAID = "none stated by the owner"
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 STUBS = {
     "docs/ground-truth.md": "# Project Ground Truth\n\nNot yet written: the owner authors this file.\n",
     "docs/conventions.md": (
@@ -67,6 +71,24 @@ MAP_ROWS = (
     ("docs/orchestration_log/recon/{date}/", "scratch", "latent", "drafts, claims, worker returns"),
 )
 MAP_STUB_HEAD = "# {name} map\n\n| path | kind | load | purpose |\n|---|---|---|---|\n"
+
+
+def goal_text(name: str, goal: str | None, ground: str | None, evidence: str | None) -> str:
+    """The charter's first goal in the owner's words, or the line saying the owner stated none; refuse words whose origin is not named."""
+    if goal is None:
+        if ground is not None or evidence is not None:
+            raise Refusal("--goal-ground and --goal-evidence speak of a goal; give the owner's words in --goal")
+        return NO_GOAL
+    if ground is None or ISO_DATE.search(ground) is None:
+        raise Refusal("--goal needs --goal-ground: who said it, the day as YYYY-MM-DD, and where the words stand; only the owner states a goal")
+    given = {"--goal": goal, "--goal-ground": ground} | ({} if evidence is None else {"--goal-evidence": evidence})
+    for option, text in given.items():
+        if not text.strip() or len(text.splitlines()) != 1:
+            raise Refusal(f"{option} takes one line that is not empty")
+    fields = [f'- object: "{goal.strip()}"', f"- ground: {ground.strip()}", f"- constraints: {UNSAID}."]
+    if evidence is not None:
+        fields.insert(1, f"- evidence: {evidence.strip()}")
+    return "\n".join([f"### Goal 1 · {name} · {'standing' if evidence is None else 'finite'} · active", "", *fields])
 
 
 def map_stub(name: str) -> str:
@@ -105,12 +127,12 @@ def shipped_default() -> str:
     return schema_text("the owner", "2000-01-01", "2000-01-01", project)
 
 
-def scaffold(root: Path, name: str, owner: str, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int) -> list[str]:
+def scaffold(root: Path, name: str, owner: str, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int, goal: str = NO_GOAL) -> list[str]:
     """Write the schema and every stub under root, refusing to touch a path that already exists; return the paths written."""
     project = project_block(ratified_on, main_branch, code_roots, measured_cli, commit_type, words)
     files = {
         SCHEMA_HOME: schema_text(owner, ratified_on, date.today().isoformat(), project),
-        "CLAUDE.md": CHARTER_STUB.format(name=name),
+        "CLAUDE.md": CHARTER_STUB.format(name=name, goal=goal),
         ".claude/memento-map.md": map_stub(name),
         **STUBS,
     }
@@ -127,8 +149,9 @@ def scaffold(root: Path, name: str, owner: str, ratified_on: str, main_branch: s
 INIT_HELP = (
     "Write a new project's schema (.claude/memento.yaml, its project: block from the options and git) and the stub record "
     "of every kind, so 'memento check' passes once the files are committed. Reads git (the checkout's top level and branch). Writes the "
-    "files and commits nothing. Prints one path per file written. Refuses: a path that already exists, naming every one "
-    "present, before writing any; a directory that is not inside a git checkout."
+    "files and commits nothing. With --goal, the owner's words stand in the charter as the first goal; without it the charter says "
+    "none is stated, and the pat-down skill has a session wait for one. Prints one path per file written. Refuses: a path that already exists, naming every one "
+    "present, before writing any; a goal without a dated ground; a directory that is not inside a git checkout."
 )
 
 
@@ -140,6 +163,9 @@ def init(
     measured_cli: str = typer.Option("", help="The CLI file whose commands the measurement stage check reads; empty when the project has none."),
     commit_type: str = typer.Option("docs", help="The type word `memento commit` prefixes."),
     words: int = typer.Option(9, help="The most words a `memento commit` subject may hold."),
+    goal: str | None = typer.Option(None, help="The first goal, in the owner's own words, on one line; written as a quotation."),
+    goal_ground: str | None = typer.Option(None, help="Who said it, the day as YYYY-MM-DD, and where the words stand; required with --goal."),
+    goal_evidence: str | None = typer.Option(None, help="What shows the goal is reached; makes the goal finite. Without it the goal is standing."),
     quiet: bool = quiet_option(),
 ) -> None:
     """Write a new project's schema and the stub of every record kind, then stop; commit nothing."""
@@ -147,5 +173,5 @@ def init(
         top = Path(git_output(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         branch = git_output(top, "branch", "--show-current").strip() or "main"
         day = ratified_on or (date.today() - timedelta(days=1)).isoformat()
-        written = scaffold(top, name or top.name, owner, day, branch, list(code_root), measured_cli, commit_type, words)
+        written = scaffold(top, name or top.name, owner, day, branch, list(code_root), measured_cli, commit_type, words, goal_text(name or top.name, goal, goal_ground, goal_evidence))
     announce("\n".join(written), quiet)
