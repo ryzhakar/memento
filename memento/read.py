@@ -1,6 +1,6 @@
 """Reading the records back at a session's start: the pat-down, which writes nothing."""
 
-from pathlib import PurePosixPath
+from pathlib import Path
 
 import typer
 
@@ -36,6 +36,7 @@ CHECK_ROW = "check"
 CLOSE_ROW = "close"
 ADDED_MARK = "+"
 REMOVED_MARK = "-"
+NUL = "\0"
 NO_BASELINE = "none"
 CLOSED_SPAN = "closed"
 SECTION_SEPARATOR = "\n\n"
@@ -46,7 +47,7 @@ CUT_MARK = " […]"
 PATDOWN_HELP = (
     "Pat down the records in one short report: the found state (HEAD with the paths git reports changed, and every open span with the "
     "minute it opened); the anomalies against the baseline (each commit since the baseline's HEAD, each changed path added or gone since "
-    "it, the closed span's own journal left out once committed, each open span the baseline closed, or every open span when there is no "
+    "it, the closed span's own journal and the commit that holds its close alone left out, each open span the baseline closed, or every open span when there is no "
     "baseline, and the count of FAIL findings 'memento check' reports); the baseline, the newest close block; and the last events of each open span, or of the newest span when none is open. "
     f"--span, MEMENTO_SPAN or a .memento-span file narrows baseline and events to one span. Holds at most {ANOMALY_LINES} commits, "
     f"{ANOMALY_LINES} changed paths and {TAIL_LINES} events, and cuts a line at {LINE_WIDTH} characters, naming the command that prints the rest. Reads "
@@ -80,26 +81,49 @@ def baseline_head(closed: ClosedSpan, label_width: int) -> Head:
     return parse_close_block(header, body, label_width).head
 
 
-def commits_since(corpus: Corpus, head: Head) -> list[str]:
-    """One anomaly line per commit since the baseline's HEAD, newest first."""
+def paths_listed(root: Path, *args: str) -> set[str]:
+    """The paths a git command lists under -z."""
+    return set(git_output(root, *args).split(NUL)) - {""}
+
+
+def own_files(schema: Schema, closed: ClosedSpan) -> frozenset[str]:
+    """The closed span's own journal files, none when its record names no span."""
+    span = span_of(schema, DIGEST_KIND, closed.file)
+    return frozenset() if span is None else span_files(schema, span)
+
+
+def closing_commits(corpus: Corpus, since: str, closed: ClosedSpan) -> set[str]:
+    """The commits that hold the close alone: they bring in its block and change no path but the closed span's own journal."""
+    header = closed.text.split(NEWLINE, 1)[0]
+    own = own_files(corpus.schema, closed)
+    bringing = git_output(corpus.root, "log", f"-S{header}", "--format=%h", since, "--", closed.file).splitlines()
+    return {sha for sha in bringing if paths_listed(corpus.root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", sha) <= own}
+
+
+def commits_since(corpus: Corpus, head: Head, closed: ClosedSpan) -> list[str]:
+    """One anomaly line per commit since the baseline's HEAD, newest first, the one that holds the close alone left out."""
     if not corpus.holds_object(head.sha):
         return [labelled(COMMIT_ROW, f"baseline HEAD {head.sha} is not in this repository")]
     since = f"{head.sha}..HEAD"
-    commits = [labelled(COMMIT_ROW, line) for line in git_output(corpus.root, "log", "--format=%h %s", since).splitlines()]
+    closing = closing_commits(corpus, since, closed)
+    commits = [labelled(COMMIT_ROW, line) for line in git_output(corpus.root, "log", "--format=%h %s", since).splitlines() if line.split(" ", 1)[0] not in closing]
     return bounded(commits, ANOMALY_LINES, COMMIT_ROW, f"git log --oneline {since}")
 
 
-def own_paths(schema: Schema, closed: ClosedSpan) -> frozenset[str]:
-    """The paths git names a closed span's own journal by: its files, and their folder while git tracks nothing in it."""
-    span = span_of(schema, DIGEST_KIND, closed.file)
-    return frozenset() if span is None else span_files(schema, span) | {f"{PurePosixPath(closed.file).parent}/"}
+def committed_own_paths(corpus: Corpus, head: Head, closed: ClosedSpan) -> frozenset[str]:
+    """The changed paths of the baseline that were the closed span's own journal: its files, and each new folder in which nothing but them was committed since."""
+    own = own_files(corpus.schema, closed)
+    folders = [path for path in head.dirty if path.endswith("/") and closed.file.startswith(path)]
+    if not folders or not corpus.holds_object(head.sha):
+        return own
+    return own | {folder for folder in folders if paths_listed(corpus.root, "diff", "--name-only", "-z", head.sha, "HEAD", "--", folder) <= own}
 
 
-def dirty_moves(baseline: Head | None, found: Head, own: frozenset[str] = frozenset()) -> list[str]:
-    """One anomaly line per changed path that appeared or went away since the baseline, the closed span's own journal left out once it is committed."""
+def dirty_moves(baseline: Head | None, found: Head, left_out: frozenset[str] = frozenset()) -> list[str]:
+    """One anomaly line per changed path that appeared or went away since the baseline, the gone ones named in left_out passed over."""
     before = set(baseline.dirty) if baseline else set()
     appeared = [labelled(DIRTY_ROW, f"{ADDED_MARK} {path}") for path in found.dirty if path not in before]
-    gone = [labelled(DIRTY_ROW, f"{REMOVED_MARK} {path}") for path in sorted(before - set(found.dirty) - own)]
+    gone = [labelled(DIRTY_ROW, f"{REMOVED_MARK} {path}") for path in sorted(before - set(found.dirty) - left_out)]
     return bounded(appeared + gone, ANOMALY_LINES, DIRTY_ROW, "git status --short")
 
 
@@ -111,7 +135,7 @@ def baseline_anomalies(corpus: Corpus, closed: ClosedSpan | None, found: Head) -
         head = baseline_head(closed, corpus.schema["kinds"]["digest"]["close_label_width"])
     except Refusal as unreadable:
         return [labelled(CLOSE_ROW, f"the baseline close block is unreadable: {unreadable}"), *dirty_moves(None, found)]
-    return commits_since(corpus, head) + dirty_moves(head, found, own_paths(corpus.schema, closed))
+    return commits_since(corpus, head, closed) + dirty_moves(head, found, committed_own_paths(corpus, head, closed))
 
 
 def span_anomalies(schema: Schema, closed: ClosedSpan | None, opened: list[SpanEvents]) -> list[str]:
