@@ -18,5 +18,5 @@ code-commit message *paths:
 
 # The merge gate: the whole suite, then `just memento check` against .claude/memento.yaml.
 gate:
-    UV_FROZEN=1 uv run --no-sync python -m pytest tests/ -q -n 8
+    UV_FROZEN=1 uv run --no-sync python -m pytest tests/ -q -n auto --maxprocesses 8
     just memento check
