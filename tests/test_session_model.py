@@ -41,3 +41,8 @@ def test_a_transcript_longer_than_the_window_still_yields_its_newest_model(tmp_p
     lines = [assistant("old-model")] + [filler] * (TAIL_BYTES // 1000 + 50) + [assistant("newest-model")]
     write_transcript(tmp_path, "big", lines)
     assert detect_model({"CLAUDE_CODE_SESSION_ID": "big", "CLAUDE_CONFIG_DIR": str(tmp_path)}) == "newest-model"
+
+
+def test_the_transcript_is_found_under_the_home_folder_when_no_config_folder_is_named(tmp_path):
+    write_transcript(tmp_path / ".claude", "abc", [assistant("claude-from-transcript")])
+    assert detect_model({"CLAUDE_CODE_SESSION_ID": "abc", "HOME": str(tmp_path)}) == "claude-from-transcript"

@@ -6,6 +6,7 @@ from pathlib import Path
 
 TAIL_BYTES = 262144
 SYNTHETIC = "<synthetic>"
+DEFAULT_CONFIG = ".claude"  # under the home folder, where Claude Code keeps its files unless CLAUDE_CONFIG_DIR says otherwise
 
 
 def last_model_in(lines: list[str]) -> str | None:
@@ -37,8 +38,8 @@ def tail_lines(path: Path) -> list[str]:
 def detect_model(environ: Mapping[str, str]) -> str | None:
     """The model of this Claude Code session from its transcript, else the MEMENTO_MODEL variable, else None."""
     session = environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
-    config = environ.get("CLAUDE_CONFIG_DIR", "").strip()
-    if session and config:
+    config = environ.get("CLAUDE_CONFIG_DIR", "").strip() or f"{environ.get('HOME', '')}/{DEFAULT_CONFIG}"
+    if session:
         for transcript in sorted(Path(config).glob(f"projects/*/{session}.jsonl")):
             model = last_model_in(tail_lines(transcript))
             if model:
