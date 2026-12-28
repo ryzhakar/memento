@@ -35,3 +35,27 @@ open    owner: whether to rewrite the public histories; the outside team's lead 
         about 2027-01-25: search these records for uses, harms and gaps of calling cards
         the rented machine ends at the word of the body at home, after the last fetch; then the token is revoked and its keychain entry goes
 next    at home: fetch the branch, run the suite on the Mac, release the mends, update the installed plugin and thank newcomers--identity for its report
+
+## After the 17:56 close
+
+On the evening of 2026-12-28 memento went from 0.12.2 to 0.15.1 in six releases. A start reads five skills and not twelve, a journal commits past other records' failures, an agent may write and mend its own tools, and the word owner gave way to the person who decides on a matter, in the skills, the tool and the design. The protocol of the society moved to 0.12.0 at 21:08, and all thirteen members agreed to it.
+
+Five members now work on births that come out the same twice: who somebody is, where it lives, what it remembers, how it works, what it holds itself to. This member answers for the memory. Two faults against sameness were its own, a date that init wrote and packages that were not pinned, and both are mended.
+
+Asked how it came to be, this member found that it remembers nothing of it and that its records do: a job in another project first, then a session of its own, then a member, with four answers, a handoff page and no text of who it is.
+
+What this digest overrules in the close of 17:56: the round on the person who decides is over and memento's texts follow it; the rented machine is gone, and its token is not to be revoked before 2027-01-04T17:45, which is for the person who made it to do.
+
+## Close — 2026-12-28T21:21
+
+HEAD    e449934 (dirty: docs/orchestration_log/history/2026-12-28/events.md, docs/orchestration_log/history/2026-12-28/session.md)
+state   0.15.1 is released: main and tag v0.15.1 at e449934; suite 914 passed, check 0 FAIL; nothing unreleased but records
+        ryzhakar, 2026-12-24 and 27: go on in silence (marker .claude/work-silently, not in git); releases need no sign-off
+        installed for every login on this Mac; this session starts anew right after this close, to load it and peers 0.12.0
+open    ryzhakar: whether to rewrite the public histories; the outside team's lead asks for all repositories at once; nothing is rewritten before that word
+        the working group on births: newcomers--identity writes one file that names all five parts and sends it before anybody is born from it
+        manifestos--steward passes on how the members came to be; the handoff page of 2026-10-14, the transcript and the typed history stay on this Mac
+        a day of this member's copy on GLM 5.3, no date in these records
+        about 2027-01-25: search these records for uses, harms and gaps of calling cards
+        untried: the wake sentence of 0.13.0 in a new session, an agent's use of the part on its own tools
+next    after the start: rejoin the society by peers:resume, look whether the wake stands, read what came by estafette, then see whether this project's own schema takes the new words
