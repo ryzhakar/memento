@@ -1,24 +1,24 @@
 # Change Log
 
-## 2026-04-09 — The base model changes
+## 2026-04-09 — The city map changes
 KIND:          computed
-FROM → TO:     a small English-only encoder → a larger multilingual encoder
-WHY:           the small encoder lacked the languages production serves
-INVALIDATES:   every number the small encoder produced
+FROM → TO:     a small map of one city → a larger map of the whole country
+WHY:           the small map lacked the roads the couriers drive
+INVALIDATES:   every distance the small map gave
 
-## 2026-05-07 → 2026-05-09 — Splits stop materializing
+## 2026-05-07 → 2026-05-09 — Routes stop being stored
 KIND:          runnable
-FROM → TO:     a semi-join that ran out of memory at 370M rows → a membership filter that streams
-WHY:           the join was one of six crashes; the filter holds only the positive ids
+FROM → TO:     a table that outgrew its disk at 12M rows → a lookup that streams
+WHY:           the table was one of three faults; the lookup holds only the open routes
 INVALIDATES:   nothing
 EVIDENCE:      merge abc1234
-SUPERSEDED-BY: 2026-06-26 — offer-level routing replaced the filter
+SUPERSEDED-BY: 2026-06-26 — street-level planning replaced the lookup
 
-## 2026-06-26 — The split unit changes from the pair to the offer
+## 2026-06-26 — The unit of a plan changes from the trip to the street
 KIND:          computed
-FROM → TO:     a pair-level split → an offer-level holdout drawn per seed
-WHY:           one offer sat in both train and eval through different pairs
-               and inflated the measured separation
+FROM → TO:     a trip-level plan → a street-level plan drawn per day
+WHY:           one street sat in both morning and evening through different trips
+               and inflated the measured distance
 INVALIDATES:   every result produced before the fix,
                by explicit verdict
 EVIDENCE:      merge def5678

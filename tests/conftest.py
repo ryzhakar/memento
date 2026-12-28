@@ -37,7 +37,7 @@ def charter_text(spec: dict[str, Any]) -> str:
     for name in spec["sections"]:
         lines += [f"## {name}", ""]
         if name == "Goals":
-            lines += ["### Goal 1 · pilot bar · finite · achieved", ""]
+            lines += ["### Goal 1 · first aim · finite · achieved", ""]
             lines += [f"- {field}: the {field} of the goal" for field in spec["goal_fields"]]
         elif name == "Prime directives":
             lines.append("- Measure before quoting. Ground: owner, 2026-08-10.")
@@ -69,7 +69,7 @@ def change_log_text(spec: dict[str, Any]) -> str:
     width = spec["label_width"]
     values = {"KIND": "computed", "FROM → TO": "one base → another base", "WHY": "the first was weak", "INVALIDATES": "nothing"}
     fields = [f"{name}:".ljust(width) + values[name] for name in spec["required_fields"]]
-    return "\n".join(["# Architecture Log", "", "## 2026-04-09 — The frozen base changes", *fields, ""])
+    return "\n".join(["# Architecture Log", "", "## 2026-04-09 — The city map changes", *fields, ""])
 
 
 def results_text(spec: dict[str, Any]) -> str:

@@ -114,7 +114,7 @@ def test_add_on_the_sample_log_ends_it_with_one_newline(record_tree: Path) -> No
 
 def break_frozen_base_entry(root: Path) -> None:
     """Give the fixture log's first entry a KIND no schema allows, so that entry alone fails its shape."""
-    replace_once(root, "docs/architecture_log.md", "## 2026-04-09 — The frozen base changes\nKIND:          computed", "## 2026-04-09 — The frozen base changes\nKIND:          sideways")
+    replace_once(root, "docs/architecture_log.md", "## 2026-04-09 — The city map changes\nKIND:          computed", "## 2026-04-09 — The city map changes\nKIND:          sideways")
 
 
 def test_add_accepts_a_log_with_a_malformed_older_entry(record_tree: Path) -> None:
@@ -173,7 +173,7 @@ def test_add_puts_a_late_entry_at_its_date(record_tree: Path) -> None:
     for start, title in (("2026-05-01", "Late"), ("2026-01-01", "Earliest")):
         result = run_memento(record_tree, "change", "add", str(write_entry_yaml(record_tree.parent, start=start, title=title, merged=head_sha(record_tree))))
         assert result.exit_code == 0, result.stderr
-    assert re.findall(r"(?m)^## (.*)$", log_text(record_tree)) == ["2026-01-01 — Earliest", "2026-04-09 — The frozen base changes", "2026-05-01 — Late", "2026-09-30 — Second"]
+    assert re.findall(r"(?m)^## (.*)$", log_text(record_tree)) == ["2026-01-01 — Earliest", "2026-04-09 — The city map changes", "2026-05-01 — Late", "2026-09-30 — Second"]
     assert "\n\n\n" not in log_text(record_tree)
     assert run_memento(record_tree, "check").exit_code == 0
 
@@ -425,7 +425,7 @@ def test_add_works_in_a_worktree(record_tree: Path, tmp_path: Path) -> None:
 
 
 def test_add_refuses_an_impossible_date_in_a_log_header(record_tree: Path) -> None:
-    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The frozen base", "## 2026-02-30 — The frozen base")
+    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The city map", "## 2026-02-30 — The city map")
     entry_path = write_entry_yaml(record_tree.parent, start="2026-09-30", title="A later change", merged=head_sha(record_tree))
     before = log_text(record_tree)
     result = run_memento(record_tree, "change", "add", str(entry_path))
@@ -435,7 +435,7 @@ def test_add_refuses_an_impossible_date_in_a_log_header(record_tree: Path) -> No
 
 
 def test_check_fails_an_impossible_date_in_a_log_header(record_tree: Path) -> None:
-    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The frozen base", "## 2026-02-30 — The frozen base")
+    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The city map", "## 2026-02-30 — The city map")
     result = run_memento(record_tree, "check")
     assert result.exit_code == 1
     assert "FAIL  docs/architecture_log.md:" in result.stdout
@@ -443,7 +443,7 @@ def test_check_fails_an_impossible_date_in_a_log_header(record_tree: Path) -> No
 
 
 def test_check_fails_an_impossible_end_date_in_a_log_header(record_tree: Path) -> None:
-    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The frozen base", "## 2026-04-09 → 2026-02-30 — The frozen base")
+    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The city map", "## 2026-04-09 → 2026-02-30 — The city map")
     result = run_memento(record_tree, "check")
     assert result.exit_code == 1
     assert "2026-02-30 is not a calendar date" in result.stdout
@@ -461,7 +461,7 @@ def test_add_refuses_an_impossible_date_in_another_field_of_the_entry_file(recor
 
 def test_supersede_refuses_an_impossible_target_date(record_tree: Path) -> None:
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "supersede", "2026-02-30", "The frozen base", "2026-09-30 — replaced outright")
+    result = run_memento(record_tree, "change", "supersede", "2026-02-30", "The city map", "2026-09-30 — replaced outright")
     assert result.exit_code == 1
     assert "refused: 2026-02-30 is not a calendar date" in result.stderr
     assert log_text(record_tree) == before
@@ -474,15 +474,15 @@ def test_supersede_refuses_zero_matches(record_tree: Path) -> None:
 
 
 def test_supersede_adds_superseded_by_to_an_entry_with_none(record_tree: Path) -> None:
-    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — replaced outright")
+    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The city map", "2026-09-30 — replaced outright")
     assert (result.exit_code, result.stdout) == (0, "docs/architecture_log.md\n")
     text = (record_tree / "docs/architecture_log.md").read_text(encoding="utf-8")
     assert "SUPERSEDED-BY: 2026-09-30 — replaced outright\n" in text
 
 
 def test_supersede_appends_a_new_line_to_an_existing_superseded_by(record_tree: Path) -> None:
-    run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — first supersession")
-    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-31 — second supersession")
+    run_memento(record_tree, "change", "supersede", "2026-04-09", "The city map", "2026-09-30 — first supersession")
+    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The city map", "2026-09-31 — second supersession")
     assert result.exit_code == 0
     text = (record_tree / "docs/architecture_log.md").read_text(encoding="utf-8")
     assert "SUPERSEDED-BY: 2026-09-30 — first supersession\n               2026-09-31 — second supersession\n" in text
@@ -490,29 +490,29 @@ def test_supersede_appends_a_new_line_to_an_existing_superseded_by(record_tree: 
 
 def test_supersede_refuses_the_cap_broken_after_the_addition(record_tree: Path) -> None:
     long_by = " ".join(f"word{i}" for i in range(400))
-    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", long_by)
+    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The city map", long_by)
     assert result.exit_code == 1
     assert result.stderr == "refused: 417 words outside INVALIDATES, over 300\n" + KEEPER
 
 
 def test_supersede_refuses_several_matches(record_tree: Path) -> None:
-    run_memento(record_tree, "change", "add", str(write_entry_yaml(record_tree.parent, start="2026-04-09", title="The frozen second one", merged=head_sha(record_tree))))
-    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen", "2026-09-30 — replaced")
+    run_memento(record_tree, "change", "add", str(write_entry_yaml(record_tree.parent, start="2026-04-09", title="The city second one", merged=head_sha(record_tree))))
+    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The city", "2026-09-30 — replaced")
     assert result.exit_code == 1
-    assert "refused: 2 entries dated 2026-04-09 with title starting 'The frozen'; name one" in result.stderr
+    assert "refused: 2 entries dated 2026-04-09 with title starting 'The city'; name one" in result.stderr
 
 
 def test_supersede_works_in_a_worktree(record_tree: Path, tmp_path: Path) -> None:
     worktree = tmp_path / "worktree"
     git(record_tree, "worktree", "add", "-q", str(worktree))
-    result = run_memento(worktree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — replaced")
+    result = run_memento(worktree, "change", "supersede", "2026-04-09", "The city map", "2026-09-30 — replaced")
     assert result.exit_code == 0, result.stderr
     assert "2026-09-30 — replaced" in (worktree / "docs/architecture_log.md").read_text(encoding="utf-8")
 
 
 def test_supersede_refuses_a_candidate_fail(record_tree: Path) -> None:
     set_change_budget(record_tree, round(len(log_text(record_tree).split()) * fixture_schema()["token_estimate"]["tokens_per_word"]) + 1)
-    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — replaced, which pushes the log over its now-tight budget")
+    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The city map", "2026-09-30 — replaced, which pushes the log over its now-tight budget")
     assert result.exit_code == 1
     assert "over the change budget of" in result.stderr
 
@@ -592,7 +592,7 @@ def test_age_adds_to_an_archive_file_that_exists(record_tree: Path) -> None:
     set_change_budget(record_tree, round(len(text[text.index("## 2026-09-30"):].split()) * fixture_schema()["token_estimate"]["tokens_per_word"]) + 10)
     result = run_memento(record_tree, "change", "age")
     assert (result.exit_code, result.stdout) == (0, "docs/orchestration_log/archive/architecture_log-2026-04-09--2026-04-09.md\n")
-    assert archive.read_text(encoding="utf-8").startswith("## 2026-04-09 — Archived before\n\n## 2026-04-09 — The frozen base changes\nKIND:")
+    assert archive.read_text(encoding="utf-8").startswith("## 2026-04-09 — Archived before\n\n## 2026-04-09 — The city map changes\nKIND:")
 
 
 def test_age_refuses_a_candidate_fail_when_no_rung_fits_the_budget(record_tree: Path) -> None:
@@ -605,26 +605,26 @@ def test_age_refuses_a_candidate_fail_when_no_rung_fits_the_budget(record_tree: 
 def test_a_change_verb_refuses_a_schema_whose_fields_cannot_shape_an_entry(record_tree: Path) -> None:
     replace_once(record_tree, ".claude/memento.yaml", "    - SUPERSEDED-BY\n", "    - SUPERSEDED-BY\n    - Note\n")
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — replaced outright")
+    result = run_memento(record_tree, "change", "supersede", "2026-04-09", "The city map", "2026-09-30 — replaced outright")
     assert result.exit_code == 1
     assert "refused: the schema's change kind declares Note; a field is capital letters" in result.stderr
     assert log_text(record_tree) == before
 
 
 def test_repair_refuses_an_entry_that_passes_the_check(record_tree: Path) -> None:
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 1
-    assert "refused: the entry whose header starts with '2026-04-09 — The frozen base changes' holds no FAIL of the change-log check; repair is for an entry that fails the check" in result.stderr
+    assert "refused: the entry whose header starts with '2026-04-09 — The city map changes' holds no FAIL of the change-log check; repair is for an entry that fails the check" in result.stderr
     assert log_text(record_tree) == before
 
 
 def test_repair_refuses_a_replacement_that_fails_the_check(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", kind="sideways", merged=head_sha(record_tree))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", kind="sideways", merged=head_sha(record_tree))
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 1
     assert "refused: the replacement holds a FAIL of the change-log check: KIND 'sideways' is not one of" in result.stderr
     assert log_text(record_tree) == before
@@ -632,11 +632,11 @@ def test_repair_refuses_a_replacement_that_fails_the_check(record_tree: Path) ->
 
 def test_repair_replaces_a_malformed_entry_whole(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert (result.exit_code, result.stdout) == (0, "docs/architecture_log.md\n")
     text = log_text(record_tree)
-    assert text.startswith("# Architecture Log\n\n## 2026-04-09 — Repaired frozen base\nKIND:          computed\n")
+    assert text.startswith("# Architecture Log\n\n## 2026-04-09 — Repaired city map\nKIND:          computed\n")
     assert "sideways" not in text
     assert run_memento(record_tree, "check").exit_code == 0
 
@@ -654,10 +654,10 @@ def add_second_entry(record_tree: Path) -> None:
 
 def test_repair_refuses_a_quoted_start(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
     entry_path.write_text(entry_path.read_text(encoding="utf-8").replace("start: 2026-04-09", 'start: "2026-04-09"'), encoding="utf-8")
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 1
     assert "refused: start 2026-04-09 is quoted; write it unquoted as a YAML date" in result.stderr
     assert log_text(record_tree) == before
@@ -665,10 +665,10 @@ def test_repair_refuses_a_quoted_start(record_tree: Path) -> None:
 
 def test_repair_refuses_a_quoted_end(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", end="2026-04-10", title="Repaired frozen base", merged=head_sha(record_tree))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", end="2026-04-10", title="Repaired city map", merged=head_sha(record_tree))
     entry_path.write_text(entry_path.read_text(encoding="utf-8").replace("end: 2026-04-10", 'end: "2026-04-10"'), encoding="utf-8")
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 1
     assert "refused: end 2026-04-10 is quoted; write it unquoted as a YAML date" in result.stderr
     assert log_text(record_tree) == before
@@ -677,9 +677,9 @@ def test_repair_refuses_a_quoted_end(record_tree: Path) -> None:
 def test_repair_refuses_a_replacement_that_puts_the_entry_below_it_out_of_order(record_tree: Path) -> None:
     add_second_entry(record_tree)
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-10-01", title="Repaired frozen base", merged=head_sha(record_tree))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-10-01", title="Repaired city map", merged=head_sha(record_tree))
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 1
     assert "refused: the change adds 1 FAIL: docs/architecture_log.md  dated 2026-09-30 after an entry dated 2026-10-01" in result.stderr
     assert log_text(record_tree) == before
@@ -698,8 +698,8 @@ def test_repair_replaces_an_entry_dated_before_its_predecessor(record_tree: Path
 def test_repair_keeps_the_seam_behind_a_repaired_entry_that_is_not_last(record_tree: Path) -> None:
     add_second_entry(record_tree)
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 0
     assert "\n\n## 2026-09-30 — Second\n" in log_text(record_tree)
     assert run_memento(record_tree, "check").exit_code == 0
@@ -845,12 +845,12 @@ def add_entry(record_tree: Path, start: str, title: str) -> None:
 
 @pytest.mark.parametrize(
     "header",
-    ["## 2026-02-30 — The frozen base changes", "## 2026-04-09 - The frozen base changes", "## 2026-4-9 — The frozen base changes", "## 2026-04-09 —"],
+    ["## 2026-02-30 — The city map changes", "## 2026-04-09 - The city map changes", "## 2026-4-9 — The city map changes", "## 2026-04-09 —"],
 )
 def test_repair_selects_an_entry_whose_header_is_malformed(record_tree: Path, header: str) -> None:
-    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The frozen base changes", header)
+    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The city map changes", header)
     assert run_memento(record_tree, "check").exit_code == 1
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
     result = run_memento(record_tree, "change", "repair", header.removeprefix("## "), str(entry_path))
     assert (result.exit_code, result.stdout) == (0, "docs/architecture_log.md\n")
     assert run_memento(record_tree, "check").exit_code == 0
@@ -872,7 +872,7 @@ def test_repair_refuses_a_header_prefix_that_matches_several_entries(record_tree
 
 
 def test_repair_refuses_an_entry_the_check_passes_though_a_malformed_entry_sits_above_it(record_tree: Path) -> None:
-    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The frozen base changes", "## 2026-04-01 — The frozen base changes")
+    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The city map changes", "## 2026-04-01 — The city map changes")
     add_entry(record_tree, "2026-05-01", "P entry")
     add_entry(record_tree, "2026-06-01", "E entry")
     replace_once(record_tree, "docs/architecture_log.md", "## 2026-05-01 — P entry\nKIND:          computed", "## 2026-05-01 — P entry\nKIND:          sideways")
@@ -902,7 +902,7 @@ def test_add_refuses_an_entry_file_nested_too_deeply_to_parse(record_tree: Path)
 def test_repair_refuses_an_entry_file_nested_too_deeply_to_parse(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(nested_entry_path(record_tree)))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(nested_entry_path(record_tree)))
     assert result.exit_code == 1
     assert "refused: nested.yaml is nested too deeply to parse" in result.stderr
     assert log_text(record_tree) == before
@@ -911,7 +911,7 @@ def test_repair_refuses_an_entry_file_nested_too_deeply_to_parse(record_tree: Pa
 def test_repair_repairs_an_entry_the_check_fails_by_order_behind_a_malformed_header(record_tree: Path) -> None:
     add_entry(record_tree, "2026-05-01", "E entry")
     add_entry(record_tree, "2026-07-01", "P entry")
-    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The frozen base changes", "## 2026-06-01 — The frozen base changes")
+    replace_once(record_tree, "docs/architecture_log.md", "## 2026-04-09 — The city map changes", "## 2026-06-01 — The city map changes")
     replace_once(record_tree, "docs/architecture_log.md", "## 2026-07-01 — P entry", "## 2026-07-01 - P entry bad dash")
     entry_path = write_entry_yaml(record_tree.parent, start="2026-06-15", title="Repaired E", merged=head_sha(record_tree))
     result = run_memento(record_tree, "change", "repair", "2026-05-01 — E entry", str(entry_path))
@@ -969,9 +969,9 @@ def test_add_refuses_an_entry_value_the_entry_does_not_take(record_tree: Path) -
 
 def test_repair_refuses_an_entry_key_the_entry_does_not_take(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree), model="gpt")
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree), model="gpt")
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 1
     assert "refused: model is no key of an entry" in result.stderr
     assert log_text(record_tree) == before
@@ -979,9 +979,9 @@ def test_repair_refuses_an_entry_key_the_entry_does_not_take(record_tree: Path) 
 
 def test_supersede_refuses_a_title_that_matches_an_entry_of_another_date(record_tree: Path) -> None:
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "supersede", "2026-05-01", "The frozen base", "2026-09-30 — replaced outright")
+    result = run_memento(record_tree, "change", "supersede", "2026-05-01", "The city map", "2026-09-30 — replaced outright")
     assert result.exit_code == 1
-    assert "refused: no entry dated 2026-05-01 with title starting 'The frozen base'" in result.stderr
+    assert "refused: no entry dated 2026-05-01 with title starting 'The city map'" in result.stderr
     assert log_text(record_tree) == before
 
 
@@ -1005,9 +1005,9 @@ def commit_off_main(root: Path) -> str:
 def test_repair_refuses_a_replacement_whose_merged_sha_is_not_on_main(record_tree: Path) -> None:
     unmerged = commit_off_main(record_tree)
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=unmerged)
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=unmerged)
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert (result.exit_code, result.stdout, result.stderr) == (1, "", f"refused: {unmerged} is not on main; an entry is written after its change is merged\n" + KEEPER)
     assert log_text(record_tree) == before
 
@@ -1015,17 +1015,17 @@ def test_repair_refuses_a_replacement_whose_merged_sha_is_not_on_main(record_tre
 def test_repair_lands_the_same_replacement_once_its_merged_sha_is_on_main(record_tree: Path) -> None:
     commit_off_main(record_tree)
     break_frozen_base_entry(record_tree)
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert (result.exit_code, result.stdout) == (0, "docs/architecture_log.md\n")
 
 
-FROZEN_BASE_HEADER = "## 2026-04-09 — The frozen base changes\n"
+CITY_MAP_HEADER = "## 2026-04-09 — The city map changes\n"
 
 
 def give_frozen_base_a_blank_line_after_its_header(root: Path) -> None:
     """Put one blank line between the fixture log's first header and its first field."""
-    replace_once(root, "docs/architecture_log.md", FROZEN_BASE_HEADER + "KIND:", FROZEN_BASE_HEADER + "\nKIND:")
+    replace_once(root, "docs/architecture_log.md", CITY_MAP_HEADER + "KIND:", CITY_MAP_HEADER + "\nKIND:")
 
 
 def test_add_writes_no_blank_line_after_its_header_and_leaves_an_older_entry_that_has_one(record_tree: Path) -> None:
@@ -1035,7 +1035,7 @@ def test_add_writes_no_blank_line_after_its_header_and_leaves_an_older_entry_tha
     assert result.exit_code == 0
     text = log_text(record_tree)
     assert "## 2026-09-30 — A later change\nKIND:" in text
-    assert FROZEN_BASE_HEADER + "\nKIND:" in text
+    assert CITY_MAP_HEADER + "\nKIND:" in text
     assert run_memento(record_tree, "check").exit_code == 0
 
 
@@ -1047,15 +1047,15 @@ def test_check_does_not_flag_an_entry_that_has_a_blank_line_after_its_header(rec
 def test_repair_writes_no_blank_line_after_the_header_of_the_entry_it_replaces(record_tree: Path) -> None:
     give_frozen_base_a_blank_line_after_its_header(record_tree)
     replace_once(record_tree, "docs/architecture_log.md", "\nKIND:          computed", "\nKIND:          sideways")
-    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired frozen base", merged=head_sha(record_tree))
-    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The frozen base changes", str(entry_path))
+    entry_path = write_entry_yaml(record_tree.parent, start="2026-04-09", title="Repaired city map", merged=head_sha(record_tree))
+    result = run_memento(record_tree, "change", "repair", "2026-04-09 — The city map changes", str(entry_path))
     assert result.exit_code == 0
-    assert "## 2026-04-09 — Repaired frozen base\nKIND:          computed\n" in log_text(record_tree)
+    assert "## 2026-04-09 — Repaired city map\nKIND:          computed\n" in log_text(record_tree)
     assert run_memento(record_tree, "check").exit_code == 0
 
 
 SAMPLE_FIELDS_NAMED = "KIND, FROM → TO, WHY, INVALIDATES, EVIDENCE, SUPERSEDED-BY, merged"
-FROZEN_BASE_PREFIX = "2026-04-09 — The frozen base"
+CITY_MAP_PREFIX = "2026-04-09 — The city map"
 
 
 def assert_set_refused(root: Path, message: str, *args: str) -> None:
@@ -1077,18 +1077,18 @@ def assert_set_refused(root: Path, message: str, *args: str) -> None:
     ],
 )
 def test_change_set_changes_one_field_of_the_entry_in_place_and_in_schema_order(record_tree: Path, field: str, value: str, expected: str) -> None:
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, field, value)
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, field, value)
     assert (result.exit_code, result.stdout) == (0, "docs/architecture_log.md\n")
     text = log_text(record_tree)
     assert expected in text
-    assert text.startswith("# Architecture Log\n\n## 2026-04-09 — The frozen base changes\nKIND:          computed\n")
+    assert text.startswith("# Architecture Log\n\n## 2026-04-09 — The city map changes\nKIND:          computed\n")
     assert run_memento(record_tree, "check").exit_code == 0
 
 
 def test_change_set_leaves_every_other_entry_and_the_seams_between_them_as_they_were(record_tree: Path) -> None:
     add_second_entry(record_tree)
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, "EVIDENCE", "merge abc1234")
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, "EVIDENCE", "merge abc1234")
     assert result.exit_code == 0
     first_entry, second_entry = before.split("\n\n## ")[1], before.split("\n\n## ")[2]
     expected = before.replace(first_entry, first_entry + "\nEVIDENCE:      merge abc1234")
@@ -1098,9 +1098,9 @@ def test_change_set_leaves_every_other_entry_and_the_seams_between_them_as_they_
 
 def test_change_set_keeps_the_blank_line_an_older_entry_carries_after_its_header(record_tree: Path) -> None:
     give_frozen_base_a_blank_line_after_its_header(record_tree)
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, "EVIDENCE", "merge abc1234")
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, "EVIDENCE", "merge abc1234")
     assert result.exit_code == 0
-    assert FROZEN_BASE_HEADER + "\nKIND:" in log_text(record_tree)
+    assert CITY_MAP_HEADER + "\nKIND:" in log_text(record_tree)
 
 
 def test_setting_every_field_of_every_sample_entry_to_its_own_value_leaves_the_log_byte_equal(record_tree: Path) -> None:
@@ -1116,7 +1116,7 @@ def test_setting_every_field_of_every_sample_entry_to_its_own_value_leaves_the_l
 
 
 def test_change_set_refuses_a_field_the_schema_lacks_naming_the_fields(record_tree: Path) -> None:
-    assert_set_refused(record_tree, f"'NOTE' is not a change field; the fields are: {SAMPLE_FIELDS_NAMED}", FROZEN_BASE_PREFIX, "NOTE", "x")
+    assert_set_refused(record_tree, f"'NOTE' is not a change field; the fields are: {SAMPLE_FIELDS_NAMED}", CITY_MAP_PREFIX, "NOTE", "x")
 
 
 @pytest.mark.parametrize(
@@ -1141,7 +1141,7 @@ def test_change_set_refuses_a_header_prefix_that_matches_no_entry_or_several(rec
 )
 def test_change_set_refuses_a_value_that_leaves_the_entry_failing_the_check(record_tree: Path, field: str, value: str, message: str) -> None:
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, field, value)
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, field, value)
     assert (result.exit_code, result.stdout) == (1, "")
     assert result.stderr.startswith(f"refused: {message}")
     assert log_text(record_tree) == before
@@ -1149,15 +1149,15 @@ def test_change_set_refuses_a_value_that_leaves_the_entry_failing_the_check(reco
 
 @pytest.mark.parametrize("value", ["", "   "])
 def test_change_set_refuses_a_value_that_is_empty_or_blank(record_tree: Path, value: str) -> None:
-    assert_set_refused(record_tree, "WHY is empty", FROZEN_BASE_PREFIX, "WHY", value)
+    assert_set_refused(record_tree, "WHY is empty", CITY_MAP_PREFIX, "WHY", value)
 
 
 def test_change_set_refuses_an_entry_that_does_not_parse_and_names_repair(record_tree: Path) -> None:
     break_frozen_base_entry(record_tree)
     assert_set_refused(
         record_tree,
-        "the entry whose header starts with '2026-04-09 — The frozen base' does not parse: KIND 'sideways' is not one of ['computed', 'runnable']; 'memento change repair' replaces an entry that fails the check",
-        FROZEN_BASE_PREFIX,
+        "the entry whose header starts with '2026-04-09 — The city map' does not parse: KIND 'sideways' is not one of ['computed', 'runnable']; 'memento change repair' replaces an entry that fails the check",
+        CITY_MAP_PREFIX,
         "WHY",
         "x",
     )
@@ -1166,7 +1166,7 @@ def test_change_set_refuses_an_entry_that_does_not_parse_and_names_repair(record
 def test_change_set_lands_beside_a_failure_the_log_already_holds_and_leaves_it(record_tree: Path) -> None:
     add_second_entry(record_tree)
     replace_once(record_tree, "docs/architecture_log.md", "## 2026-09-30 — Second", "## 2026-03-01 — Second")
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, "EVIDENCE", "merge abc1234")
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, "EVIDENCE", "merge abc1234")
     assert result.exit_code == 0
     findings = run_memento(record_tree, "check").stdout
     assert "dated 2026-03-01 after an entry dated 2026-04-09" in findings
@@ -1176,7 +1176,7 @@ def test_change_set_lands_beside_a_failure_the_log_already_holds_and_leaves_it(r
 def test_change_set_works_in_a_worktree(record_tree: Path, tmp_path: Path) -> None:
     worktree = tmp_path / "worktree"
     git(record_tree, "worktree", "add", "-q", str(worktree))
-    result = run_memento(worktree, "change", "set", FROZEN_BASE_PREFIX, "WHY", "x")
+    result = run_memento(worktree, "change", "set", CITY_MAP_PREFIX, "WHY", "x")
     assert result.exit_code == 0, result.stderr
 
 
@@ -1188,25 +1188,25 @@ def unmerged_message(sha: str) -> str:
 @pytest.mark.parametrize("unmerged_sha", ["side", "0" * 40])
 def test_change_set_of_merged_refuses_a_sha_that_is_not_on_main(record_tree: Path, unmerged_sha: str) -> None:
     sha = commit_off_main(record_tree) if unmerged_sha == "side" else unmerged_sha
-    assert_set_refused(record_tree, unmerged_message(sha), FROZEN_BASE_PREFIX, "merged", sha)
+    assert_set_refused(record_tree, unmerged_message(sha), CITY_MAP_PREFIX, "merged", sha)
 
 
 def test_change_set_of_merged_with_a_sha_on_main_leaves_the_entry_as_it_stands(record_tree: Path) -> None:
     commit_off_main(record_tree)
     before = log_text(record_tree)
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, "merged", head_sha(record_tree))
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, "merged", head_sha(record_tree))
     assert (result.exit_code, result.stdout) == (0, "docs/architecture_log.md\n")
     assert log_text(record_tree) == before
 
 
 @pytest.mark.parametrize("value", ["", "   "])
 def test_change_set_of_merged_refuses_a_value_that_is_empty_or_blank(record_tree: Path, value: str) -> None:
-    assert_set_refused(record_tree, "merged is empty", FROZEN_BASE_PREFIX, "merged", value)
+    assert_set_refused(record_tree, "merged is empty", CITY_MAP_PREFIX, "merged", value)
 
 
 def test_change_set_of_another_field_asks_no_merged_proof_of_its_value(record_tree: Path) -> None:
     unmerged = commit_off_main(record_tree)
-    result = run_memento(record_tree, "change", "set", FROZEN_BASE_PREFIX, "EVIDENCE", f"commit {unmerged}")
+    result = run_memento(record_tree, "change", "set", CITY_MAP_PREFIX, "EVIDENCE", f"commit {unmerged}")
     assert result.exit_code == 0
     assert f"EVIDENCE:      commit {unmerged}\n" in log_text(record_tree)
 

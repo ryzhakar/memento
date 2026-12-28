@@ -9,7 +9,7 @@ import typer.main
 
 from memento.__main__ import app
 from tests.conftest import KEEPER, assert_quiet_write, fixture_schema, git, replace_once, run_memento
-from tests.test_changelog import FROZEN_BASE_PREFIX, break_frozen_base_entry, head_sha, log_text, set_change_budget, write_entry_yaml
+from tests.test_changelog import CITY_MAP_PREFIX, break_frozen_base_entry, head_sha, log_text, set_change_budget, write_entry_yaml
 from tests.test_journal import FAILURE_PARTS
 from tests.test_living import ROW_YAML, RULE_YAML, row_data, write_yaml
 
@@ -61,8 +61,8 @@ def change_age(root: Path, scratch: Path) -> Invocation:
 def change_repair(root: Path, scratch: Path) -> Invocation:
     """`change repair` of the fixture's first entry, which fails the check."""
     break_frozen_base_entry(root)
-    entry = write_entry_yaml(scratch, start="2026-04-09", title="Repaired frozen base", merged=head_sha(root))
-    return ("change", "repair", FROZEN_BASE_PREFIX, str(entry)), None
+    entry = write_entry_yaml(scratch, start="2026-04-09", title="Repaired city map", merged=head_sha(root))
+    return ("change", "repair", CITY_MAP_PREFIX, str(entry)), None
 
 
 def directive_file(root: Path, _scratch: Path) -> str:
@@ -134,10 +134,10 @@ WRITE_CASES: dict[str, Case] = {
     "digest close": words("digest", "close", "s", "o", "n"),
     "failure add": words("failure", "add", *FAILURE_PARTS),
     "change add": change_entry,
-    "change supersede": words("change", "supersede", "2026-04-09", "The frozen base", "2026-09-30 — replaced"),
+    "change supersede": words("change", "supersede", "2026-04-09", "The city map", "2026-09-30 — replaced"),
     "change age": change_age,
     "change repair": change_repair,
-    "change set": words("change", "set", FROZEN_BASE_PREFIX, "EVIDENCE", "merge abc1234"),
+    "change set": words("change", "set", CITY_MAP_PREFIX, "EVIDENCE", "merge abc1234"),
     "directive add": directive_new,
     "directive replace": directive_replaced,
     "directive set": words("directive", "set", "measure-first", "why", "a reason"),
@@ -177,7 +177,7 @@ def test_the_same_write_verb_without_quiet_prints_its_result(record_tree: Path, 
     ("arguments", "message"),
     [
         (("events", "add", "self", "decided", "x"), "'decided' is not an event kind (decision, discovery, commitment, delegation, receipt, attenuation)"),
-        (("change", "set", FROZEN_BASE_PREFIX, "NOTE", "x"), "'NOTE' is not a change field; the fields are: KIND, FROM → TO, WHY, INVALIDATES, EVIDENCE, SUPERSEDED-BY, merged"),
+        (("change", "set", CITY_MAP_PREFIX, "NOTE", "x"), "'NOTE' is not a change field; the fields are: KIND, FROM → TO, WHY, INVALIDATES, EVIDENCE, SUPERSEDED-BY, merged"),
         (("results", "drop", "nope", "nowhere"), "no row in docs/results.md carries key ('nope', 'nowhere')"),
         (("directive", "drop", "no-such-rule"), "rule 'no-such-rule' is not in docs/conventions.md"),
         (("spec", "archive", "none"), "'docs/specs/none.md' does not exist"),

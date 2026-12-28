@@ -43,14 +43,14 @@ def run_audit() -> None:
     """Audit."""
 '''
 TIME_LOG = """start 09:00:00 head=old
-selecting folds: 1/1 (53s elapsed, ~0s left)
-       57.78 real       201.61 user        95.21 sys
-         18791546880  maximum resident set size
-             9438336  peak memory footprint
-end 09:00:58
+working: 1/1 (41s elapsed, ~0s left)
+       45.67 real       123.45 user        67.89 sys
+         9876541440  maximum resident set size
+             8388608  peak memory footprint
+end 09:00:46
 """
-TIME_RAW = """       57.78 real       201.61 user        95.21 sys
-         18791546880  maximum resident set size
+TIME_RAW = """       45.67 real       123.45 user        67.89 sys
+         9876541440  maximum resident set size
 """
 REPORT_TEXT = """# A report
 
@@ -60,7 +60,7 @@ REPORT_TEXT = """# A report
 """
 REPORT_RAW = "| 1 | 12.34 GB | 56.70 s |\n"
 WORLD = "shop-a.example × shop-b.example"
-INPUT_ADDRESS = "1ec1c72cc285e12cec252b24739064b1d87a5f016c506ea7625bbea119e8313f"
+INPUT_ADDRESS = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
 
 
 @dataclass(frozen=True)
@@ -139,8 +139,8 @@ def parsed_run(tree: MeasuredTree, started: str, ended: str, **fields: Any) -> d
         "exit": {"code": 0},
         "validity": "valid",
         "readings": {
-            "wall": {"ns": 57780000000, "resolution_ns": 10000000},
-            "max_rss": {"bytes": 18791546880, "resolution_bytes": 1},
+            "wall": {"ns": 45670000000, "resolution_ns": 10000000},
+            "max_rss": {"bytes": 9876541440, "resolution_bytes": 1},
         },
         "raw": TIME_RAW,
         "evidence": {"path": str(log), "sha256": sha256_of(log), "durability": "scratchpad"},
@@ -173,7 +173,7 @@ def entry_spec(tree: MeasuredTree, items: list[Any], **fields: Any) -> dict[str,
         "subject": {"stage": {"command": "select"}},
         "paths": ["tool/"],
         "data": {
-            "world": {"world": WORLD, "fold": {"seed": 42}, "inputs": [INPUT_ADDRESS], "scale": {"selection_nonmatches": 30714629}}
+            "world": {"world": WORLD, "fold": {"seed": 42}, "inputs": [INPUT_ADDRESS], "scale": {"rows_drawn": 12345678}}
         },
         "design": {"fixed": {"code": code(tree.old)}},
         "items": items,

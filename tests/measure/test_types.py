@@ -11,8 +11,8 @@ id: m-20261009-003
 recorded: '2026-10-09T13:14:00+03:00'
 by: self
 target: m-20261009-001#1
-reason: overlapped G2's evaluate (PID 75636)
-evidence: docs/orchestration_log/recon/2026-10-07/reports/implementer-panel-scorer-budget.md:80
+reason: overlapped another run (PID 12345)
+evidence: docs/orchestration_log/recon/2026-10-07/reports/worker-budget.md:12
 """
 START = "2026-10-01T09:00:00+02:00"
 END = "2026-10-01T09:00:58+02:00"
@@ -27,7 +27,7 @@ def test_the_specs_example_void_is_already_in_the_one_block_form(measured: Measu
 
 
 def test_raw_text_with_indented_and_trailing_spaces_survives_the_block_form_verbatim(measured: MeasuredTree) -> None:
-    raw = "       57.78 real       201.61 user  \n\t18791546880  maximum resident set size\n"
+    raw = "       45.67 real       123.45 user  \n\t9876541440  maximum resident set size\n"
     record = run_record(measured.old, parsed_run(measured, START, END, raw=raw))
     assert add_entry(measured, entry_spec(measured, [record_item(measured, "run", record)])).exit_code == 0
     assert run_memento(measured.root, "check").stdout == "records: 0 FAIL, 0 WARN\n"
@@ -41,7 +41,7 @@ def first_raw_text(tree: MeasuredTree) -> str:
 
 def test_a_float_or_an_offsetless_time_in_a_run_record_is_refused(measured: MeasuredTree) -> None:
     for fields, message in [
-        ({"readings": {"wall": {"ns": 57.78, "resolution_ns": 1}}}, "item 1: item.run.readings.wall.duration.ns:"),
+        ({"readings": {"wall": {"ns": 45.67, "resolution_ns": 1}}}, "item 1: item.run.readings.wall.duration.ns:"),
         ({"started": "2026-10-01T09:00:00"}, "item 1: item.run.started:"),
     ]:
         record = run_record(measured.old, parsed_run(measured, START, END) | fields)

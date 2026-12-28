@@ -38,7 +38,7 @@ def test_an_entry_from_one_run_record_lands_as_one_document_and_prints_its_id(me
     document = yaml.safe_load(measurement_log(measured).removeprefix("---\n"))
     assert (document["kind"], document["id"], document["by"]) == ("measurement", "m-20261001-001", "self")
     assert document["machine"] == record["machine"] and document["env"] == record["env"]
-    assert document["items"][0]["readings"]["max_rss"] == {"bytes": 18791546880, "resolution_bytes": 1}
+    assert document["items"][0]["readings"]["max_rss"] == {"bytes": 9876541440, "resolution_bytes": 1}
     assert "code" not in document["items"][0]
     assert run_memento(measured.root, "check").stdout == "records: 0 FAIL, 0 WARN\n"
 
@@ -81,13 +81,13 @@ def test_a_transcribed_reading_is_stored_in_base_units_at_the_resolution_of_its_
 
 
 def test_a_binary_unit_reading_rounds_to_whole_bytes_and_never_claims_a_finer_resolution(measured: MeasuredTree) -> None:
-    raw = "peak 16.99 GiB\n"
+    raw = "peak 11.22 GiB\n"
     (measured.scratch / "report.md").write_text(raw, encoding="utf-8")
-    item = transcribed_item(measured, raw=raw, readings={"max_rss": "16.99 GiB"})
+    item = transcribed_item(measured, raw=raw, readings={"max_rss": "11.22 GiB"})
     item["transcribed"]["item"]["provenance"] = {"transcribed": {"source": str(measured.scratch / "report.md"), "line": 1}}
     item["transcribed"]["item"]["evidence"]["sha256"] = sha256_of(measured.scratch / "report.md")
     assert add_entry(measured, entry_spec(measured, [item])).exit_code == 0
-    assert logged_document(measured)["items"][0]["readings"]["max_rss"] == {"bytes": 18242873590, "resolution_bytes": 10737419}
+    assert logged_document(measured)["items"][0]["readings"]["max_rss"] == {"bytes": 12047383265, "resolution_bytes": 10737419}
 
 
 def test_a_memory_text_with_no_stated_unit_is_kept_as_its_text(measured: MeasuredTree) -> None:
@@ -126,9 +126,9 @@ def transcribed_refusals(tree: MeasuredTree) -> list[tuple[dict[str, Any], str]]
         (transcribed_item(tree, readings={"max_rss": "12.34 GiB"}), "item 1: max_rss reading '12.34 GiB' declares GiB; its raw text does not contain 'GiB'"),
         (transcribed_item(tree, readings={"max_rss": "12.34 gigs"}), "item 1: max_rss reading '12.34 gigs' names unit 'gigs', not one of B, kB, MB, GB, KiB, MiB, GiB (kB = 10^3 B, GB = 10^9 B, KiB = 2^10 B, GiB = 2^30 B)"),
         (transcribed_item(tree, readings={"max_rss": "12.340 GB"}), "item 1: max_rss reading '12.340 GB' has a finer resolution than its raw text, which prints 12.34"),
-        (transcribed_item(tree, readings={"max_rss": "17.28 GB"}), "item 1: max_rss reading '17.28 GB': its raw text prints no number equal to 17.28"),
+        (transcribed_item(tree, readings={"max_rss": "12.35 GB"}), "item 1: max_rss reading '12.35 GB': its raw text prints no number equal to 12.35"),
         (transcribed_item(tree, readings={"max_rss": "about 17 GB"}), "item 1: max_rss reading 'about 17 GB' is not '<number> <unit>'"),
-        (transcribed_item(tree, readings={"wall": "56.70 s", "max_rss": {"unit_ambiguous": "17.3 GB"}}), "item 1: max_rss reading '17.3 GB' is not in its raw text"),
+        (transcribed_item(tree, readings={"wall": "56.70 s", "max_rss": {"unit_ambiguous": "12.4 GB"}}), "item 1: max_rss reading '12.4 GB' is not in its raw text"),
         (transcribed_item(tree, readings={"wall": {"unit_ambiguous": "56.70 s"}}), "items.0.transcribed.item.run: metric 'wall' is duration, but its reading is UnitAmbiguous"),
         (transcribed_item(tree, readings={"wall": "56.70 ns"}, raw="| 1 | 56.70 ns |\n"), "item 1: wall reading '56.70 ns' is finer than one nanosecond"),
     ]
@@ -173,7 +173,7 @@ def run_rule_refusals(tree: MeasuredTree) -> list[tuple[dict[str, Any], str]]:
             f"{record}: reads max_rss from a shared process (position 3); a process's high-water mark never decreases, so only a fresh process yields it",
         ),
         (
-            {"argv": ["uv", "run", "tool", "select"], "readings": {"footprint": {"bytes": 9438336, "resolution_bytes": 1}}},
+            {"argv": ["uv", "run", "tool", "select"], "readings": {"footprint": {"bytes": 8388608, "resolution_bytes": 1}}},
             f"{record}: reads footprint, but argv[0] is 'uv', a wrapper; footprint describes the direct child only",
         ),
         (
@@ -288,7 +288,7 @@ def test_a_code_state_whose_tool_declares_no_command_is_refused(measured: Measur
 def test_entry_and_record_shape_rules_refuse_what_breaks_them(measured: MeasuredTree) -> None:
     transcribed_in_file = record_item(measured, "t", run_record(measured.old, transcribed_run(measured, EARLY_START, EARLY_END, readings={"wall": {"ns": 1, "resolution_ns": 1}})))
     assert_refused(measured, entry_spec(measured, [transcribed_in_file]), "item 1: a run record file holds a parsed or observed run; a transcription is written inline under 'transcribed'")
-    parsed_inline = {"transcribed": run_record(measured.old, parsed_run(measured, EARLY_START, EARLY_END, readings={"wall": "57.78 s"}))}
+    parsed_inline = {"transcribed": run_record(measured.old, parsed_run(measured, EARLY_START, EARLY_END, readings={"wall": "45.67 s"}))}
     assert_refused(measured, entry_spec(measured, [parsed_inline]), "item 1: an inline run is transcribed; a parsed or observed run is a run record file named by 'run_record'")
     no_machine = record_item(measured, "m", {key: value for key, value in run_record(measured.old, parsed_run(measured, EARLY_START, EARLY_END)).items() if key != "machine"})
     assert_refused_from(measured, entry_spec(measured, [no_machine]), "item 1: machine:")
@@ -329,9 +329,9 @@ def test_a_dirty_code_state_whose_diff_no_longer_hashes_as_recorded_is_refused(m
 
 
 def test_an_operation_whose_harness_is_missing_is_refused(measured: MeasuredTree) -> None:
-    subject = {"operation": {"callable": "tool.selection.draw_selection_pairs", "harness": str(measured.scratch / "measure_panel.py")}}
-    assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old)], subject=subject), f"harness {measured.scratch / 'measure_panel.py'} is not a file")
-    (measured.scratch / "measure_panel.py").write_text("print()\n", encoding="utf-8")
+    subject = {"operation": {"callable": "tool.route.draw_routes", "harness": str(measured.scratch / "measure_routes.py")}}
+    assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old)], subject=subject), f"harness {measured.scratch / 'measure_routes.py'} is not a file")
+    (measured.scratch / "measure_routes.py").write_text("print()\n", encoding="utf-8")
     assert add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old)], subject=subject)).exit_code == 0
 
 
@@ -384,7 +384,7 @@ def test_a_log_document_that_does_not_parse_refuses_the_next_append(measured: Me
 EVIDENCE = "docs/orchestration_log/recon/2026-10-01/memento-in/entry.yaml:3"
 
 
-def void(tree: MeasuredTree, target: str, reason: str = "overlapped an evaluate", evidence: str = EVIDENCE) -> Any:
+def void(tree: MeasuredTree, target: str, reason: str = "overlapped another run", evidence: str = EVIDENCE) -> Any:
     """Run `measurement void` on the tree."""
     return run_memento(tree.root, "measurement", "void", target, "--reason", reason, "--evidence", evidence)
 
@@ -421,7 +421,7 @@ def test_a_void_of_an_earlier_run_lands_after_it_and_prints_its_id(measured: Mea
     assert (result.exit_code, result.stdout, result.stderr) == (0, f"{MEASUREMENT_LOG}: m-20261001-002\n", "")
     assert measurement_log(measured).endswith(
         "---\nkind: void\nid: m-20261001-002\nrecorded: '2026-10-01T10:30:42+02:00'\nby: self\ntarget: m-20261001-001#1\n"
-        f"reason: overlapped an evaluate\nevidence: {EVIDENCE}\n"
+        f"reason: overlapped another run\nevidence: {EVIDENCE}\n"
     )
     assert run_memento(measured.root, "check").stdout == "records: 0 FAIL, 0 WARN\n"
 
@@ -529,26 +529,26 @@ def test_a_void_whose_landing_would_add_a_records_failure_is_refused(measured: M
 
 
 def test_a_run_record_reading_its_raw_text_never_prints_is_refused(measured: MeasuredTree) -> None:
-    readings = {"wall": {"ns": 57780000000, "resolution_ns": 10000000}, "max_rss": {"bytes": 5, "resolution_bytes": 1}}
-    message = 'item 1: max_rss reading {"bytes": 5, "resolution_bytes": 1} disagrees with its raw text, which prints 18791546880 B on line 2'
+    readings = {"wall": {"ns": 45670000000, "resolution_ns": 10000000}, "max_rss": {"bytes": 5, "resolution_bytes": 1}}
+    message = 'item 1: max_rss reading {"bytes": 5, "resolution_bytes": 1} disagrees with its raw text, which prints 9876541440 B on line 2'
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, readings=readings)]), message)
 
 
 def test_a_run_record_reading_finer_than_its_raw_texts_resolution_is_refused(measured: MeasuredTree) -> None:
-    readings = {"wall": {"ns": 57780000000, "resolution_ns": 1}, "max_rss": {"bytes": 18791546880, "resolution_bytes": 1}}
-    message = 'item 1: wall reading {"ns": 57780000000, "resolution_ns": 1} has a finer resolution than its raw text, which prints 57.78 s on line 1'
+    readings = {"wall": {"ns": 45670000000, "resolution_ns": 1}, "max_rss": {"bytes": 9876541440, "resolution_bytes": 1}}
+    message = 'item 1: wall reading {"ns": 45670000000, "resolution_ns": 1} has a finer resolution than its raw text, which prints 45.67 s on line 1'
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, readings=readings)]), message)
 
 
 def test_a_run_record_reading_with_text_its_raw_text_lacks_is_refused(measured: MeasuredTree) -> None:
-    readings = {"wall": {"ns": 57780000000, "resolution_ns": 10000000}, "max_rss": {"unit_ambiguous": "17.3 GB"}}
-    message = "item 1: max_rss reading '17.3 GB' is not in its raw text"
+    readings = {"wall": {"ns": 45670000000, "resolution_ns": 10000000}, "max_rss": {"unit_ambiguous": "12.4 GB"}}
+    message = "item 1: max_rss reading '12.4 GB' is not in its raw text"
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, readings=readings)]), message)
 
 
 def test_a_run_record_reading_in_a_unit_its_raw_text_never_names_lands_at_no_finer_a_resolution_than_it_prints(measured: MeasuredTree) -> None:
-    raw = "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:57.78\nMaximum resident set size (kbytes): 18350\n"
-    readings = {"wall": {"ns": 57780000000, "resolution_ns": 100000000}, "max_rss": {"bytes": 18790400, "resolution_bytes": 1024}}
+    raw = "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:45.67\nMaximum resident set size (kbytes): 9645\n"
+    readings = {"wall": {"ns": 45670000000, "resolution_ns": 100000000}, "max_rss": {"bytes": 9876480, "resolution_bytes": 1024}}
     result = add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=raw, readings=readings)]))
     assert result.exit_code == 0, result.stderr
     assert logged_document(measured)["items"][0]["readings"] == readings
@@ -632,8 +632,8 @@ def test_a_summary_reading_whose_raw_text_does_not_meet_its_metrics_admission_is
 
 
 def test_a_run_record_reading_lands_at_the_finest_resolution_any_matching_number_in_its_raw_text_is_printed_at(measured: MeasuredTree) -> None:
-    raw = "       57.78 real\n       57.780 real\n         18791546880  maximum resident set size\n"
-    readings = {"wall": {"ns": 57780000000, "resolution_ns": 1000000}, "max_rss": {"bytes": 18791546880, "resolution_bytes": 1}}
+    raw = "       45.67 real\n       45.670 real\n         9876541440  maximum resident set size\n"
+    readings = {"wall": {"ns": 45670000000, "resolution_ns": 1000000}, "max_rss": {"bytes": 9876541440, "resolution_bytes": 1}}
     result = add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=raw, readings=readings)]))
     assert result.exit_code == 0, result.stderr
 
@@ -649,7 +649,7 @@ def test_a_run_record_throughput_finer_than_its_raw_texts_resolution_is_refused(
 
 
 def test_a_run_record_reading_coarser_than_its_raw_text_prints_it_lands(measured: MeasuredTree) -> None:
-    readings = {"wall": {"ns": 57780000000, "resolution_ns": 100000000}, "max_rss": {"bytes": 18791546880, "resolution_bytes": 4096}}
+    readings = {"wall": {"ns": 45670000000, "resolution_ns": 100000000}, "max_rss": {"bytes": 9876541440, "resolution_bytes": 4096}}
     result = add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old, readings=readings)]))
     assert result.exit_code == 0, result.stderr
     sampled = {"sampled_rss_max": {"bytes": 12340000000, "resolution_bytes": 100000000}}
@@ -696,13 +696,13 @@ def test_a_run_record_user_and_system_time_land_from_their_own_labels(measured: 
 
 GNU_BLOCK = (
     "\tUser time (seconds): 0.14\n\tSystem time (seconds): 0.03\n"
-    "\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:03.45\n\tMaximum resident set size (kbytes): 18350\n"
+    "\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:03.45\n\tMaximum resident set size (kbytes): 9645\n"
 )
 GNU_READINGS = {
     "wall": {"ns": 3723450000000, "resolution_ns": 10000000},
     "user_cpu": {"ns": 140000000, "resolution_ns": 10000000},
     "sys_cpu": {"ns": 30000000, "resolution_ns": 10000000},
-    "max_rss": {"bytes": 18790400, "resolution_bytes": 1024},
+    "max_rss": {"bytes": 9876480, "resolution_bytes": 1024},
 }
 
 
@@ -714,7 +714,7 @@ def test_a_run_record_from_a_time_v_block_lands_with_elapsed_read_as_its_printed
 
 def test_a_run_record_time_v_reading_in_the_wrong_unit_or_clock_is_refused(measured: MeasuredTree) -> None:
     for name, wrong, printed in (
-        ("max_rss", {"bytes": 18350, "resolution_bytes": 1}, "18350 KiB on line 4"),
+        ("max_rss", {"bytes": 9645, "resolution_bytes": 1}, "9645 KiB on line 4"),
         ("wall", {"ns": 62030000000, "resolution_ns": 10000000}, "1:02:03.45 on line 3"),
     ):
         message = f"item 1: {name} reading {json.dumps(wrong)} disagrees with its raw text, which prints {printed}"
@@ -732,9 +732,9 @@ def test_a_run_record_reading_in_a_unit_other_than_the_one_printed_beside_its_nu
 
 
 def test_a_run_record_duration_in_another_unit_than_the_one_printed_beside_its_number_is_refused(measured: MeasuredTree) -> None:
-    readings = {"span_wall:draw": {"ns": 3466800000000, "resolution_ns": 600000000}}
-    message = 'item 1: span_wall:draw reading {"ns": 3466800000000, "resolution_ns": 600000000} disagrees with its raw text, which prints 57.78 s on line 1'
-    assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw="draw 57.78 s\n", readings=readings)]), message)
+    readings = {"span_wall:draw": {"ns": 2740200000000, "resolution_ns": 600000000}}
+    message = 'item 1: span_wall:draw reading {"ns": 2740200000000, "resolution_ns": 600000000} disagrees with its raw text, which prints 45.67 s on line 1'
+    assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw="draw 45.67 s\n", readings=readings)]), message)
 
 
 def test_a_run_record_throughput_per_another_unit_than_the_one_printed_is_refused(measured: MeasuredTree) -> None:
@@ -745,8 +745,8 @@ def test_a_run_record_throughput_per_another_unit_than_the_one_printed_is_refuse
 
 
 def test_a_run_record_reading_whose_number_prints_no_unit_beside_it_is_refused(measured: MeasuredTree) -> None:
-    sampled = parsed_item(measured, measured.old, raw="interval_ms=500\n      18791546880  peak sampled rss\n", readings={"sampled_rss_max": {"bytes": 18791546880, "resolution_bytes": 1}})
-    assert_refused(measured, entry_spec(measured, [sampled]), 'item 1: sampled_rss_max reading {"bytes": 18791546880, "resolution_bytes": 1} disagrees with its raw text, which prints no number with its unit beside it')
+    sampled = parsed_item(measured, measured.old, raw="interval_ms=500\n      9876541440  peak sampled rss\n", readings={"sampled_rss_max": {"bytes": 9876541440, "resolution_bytes": 1}})
+    assert_refused(measured, entry_spec(measured, [sampled]), 'item 1: sampled_rss_max reading {"bytes": 9876541440, "resolution_bytes": 1} disagrees with its raw text, which prints no number with its unit beside it')
     message = "item 1: span_wall:draw reading " + json.dumps(SPAN_READING["span_wall:draw"]) + " disagrees with its raw text, which prints no number with its unit beside it on a line naming 'draw'"
     for raw in ("draw_wall_s=12.04\n", "draw 12.04 seconds\n"):
         assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=raw, readings=SPAN_READING)]), message)
@@ -761,9 +761,9 @@ def test_a_run_record_named_reading_equal_to_a_number_on_another_line_is_refused
 
 
 def test_a_run_record_max_rss_and_wall_over_prose_that_prints_a_larger_unit_are_refused(measured: MeasuredTree) -> None:
-    raw = "peak 12.34 GB in 57.78 s\n"
+    raw = "peak 12.34 GB in 45.67 s\n"
     megabytes = {"bytes": 12340000, "resolution_bytes": 10000}
-    minutes = {"ns": 3466800000000, "resolution_ns": 600000000}
+    minutes = {"ns": 2740200000000, "resolution_ns": 600000000}
     for readings, key, instrument in (
         ({"max_rss": megabytes}, "max_rss", "`time -l` maximum resident set size in bytes or `time -v` in KiB, a max over reaped descendants"),
         ({"wall": minutes}, "wall", "`time -l` real or `time -v` elapsed, wall clock including sleep"),
@@ -798,7 +798,7 @@ def test_an_inline_reading_whose_number_the_raw_text_prints_beside_another_unit_
 def test_inline_readings_over_other_units_the_raw_text_prints_beside_their_numbers_are_refused(measured: MeasuredTree) -> None:
     for raw, key, reading, printed_unit, declared in (
         ("peak 12.34 MB, limit 3 GB\n", "max_rss", "12.34 GB", "MB", "GB"),
-        ("wall 57.78 s (about 1 min)\n", "wall", "57.78 min", "s", "min"),
+        ("wall 45.67 s (about 1 min)\n", "wall", "45.67 min", "s", "min"),
     ):
         message = f"item 1: {key} reading '{reading}': its raw text prints {reading.split()[0]} beside {printed_unit}, never beside {declared}"
         assert_refused(measured, entry_spec(measured, [inline_item(measured, raw, {key: reading})]), message)
@@ -808,8 +808,8 @@ def test_inline_readings_land_when_their_number_is_printed_beside_the_declared_u
     for raw, key, reading in (
         ("peak 12.34 GB, 12.34 MB of it shared\n", "max_rss", "12.34 MB"),
         ("| peak | 12.34 | GB |\n", "max_rss", "12.34 GB"),
-        ("| wall | 57.78 | s |\n", "wall", "57.78 s"),
-        ("wall 57.78 s (about 1 min)\n", "wall", "57.78 s"),
+        ("| wall | 45.67 | s |\n", "wall", "45.67 s"),
+        ("wall 45.67 s (about 1 min)\n", "wall", "45.67 s"),
     ):
         result = add_entry(measured, entry_spec(measured, [inline_item(measured, raw, {key: reading})]))
         assert result.exit_code == 0, (raw, result.stderr)
@@ -860,7 +860,7 @@ def test_a_quiet_add_lands_its_entry_and_prints_nothing(measured: MeasuredTree) 
 def test_a_quiet_void_lands_its_document_and_prints_nothing(measured: MeasuredTree) -> None:
     add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old)]))
     before = measurement_log(measured)
-    result = run_memento(measured.root, "measurement", "void", "m-20261001-001#1", "--reason", "overlapped an evaluate", "--evidence", EVIDENCE, "--quiet")
+    result = run_memento(measured.root, "measurement", "void", "m-20261001-001#1", "--reason", "overlapped another run", "--evidence", EVIDENCE, "--quiet")
     assert (result.exit_code, result.stdout, result.stderr) == (0, "", "")
     assert measurement_log(measured).startswith(before) and "kind: void" in measurement_log(measured)
 

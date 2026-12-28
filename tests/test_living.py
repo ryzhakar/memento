@@ -774,7 +774,7 @@ def sample_conventions(root: Path) -> str:
 
 @pytest.mark.parametrize(
     ("column", "value"),
-    [("labels", "verified"), ("R@P95/fold", "0.21"), ("verdict", "leads"), ("date", "2026-10-09"), ("approach", "square adapter")],
+    [("labels", "verified"), ("R@P95/fold", "0.21"), ("verdict", "leads"), ("date", "2026-10-09"), ("approach", "sorted list")],
 )
 def test_results_set_changes_one_column_of_the_row_in_place(record_tree: Path, column: str, value: str) -> None:
     before = (record_tree / RESULTS_FILE).read_text(encoding="utf-8").splitlines()

@@ -248,10 +248,10 @@ def test_stdin_events_land_in_the_named_span(record_tree: Path) -> None:
 
 
 def test_the_owner_is_stamped_with_the_git_identity_and_this_session_with_its_model(record_tree: Path) -> None:
-    run_memento(record_tree, "events", "add", "owner", "decision", "ruled", owner_identity="Arthur Ryzhak")
+    run_memento(record_tree, "events", "add", "owner", "decision", "ruled", owner_identity="Robin Sample")
     run_memento(record_tree, "events", "add", "self", "decision", "built", model="claude-sonnet-5-5")
     text = (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
-    assert "| owner:Arthur Ryzhak | decision | ruled\n" in text
+    assert "| owner:Robin Sample | decision | ruled\n" in text
     assert "| self:claude-sonnet-5-5 | decision | built\n" in text
     assert run_memento(record_tree, "check").exit_code == 0
 
@@ -264,7 +264,7 @@ def test_a_model_name_of_any_provider_stays_on_the_line(record_tree: Path, model
 
 
 def test_an_actor_the_caller_already_spelled_in_full_is_left_as_written(record_tree: Path) -> None:
-    run_memento(record_tree, "events", "add", "owner:Someone Else", "decision", "ruled", owner_identity="Arthur Ryzhak")
+    run_memento(record_tree, "events", "add", "owner:Someone Else", "decision", "ruled", owner_identity="Robin Sample")
     assert "| owner:Someone Else | decision | ruled\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
 
 
