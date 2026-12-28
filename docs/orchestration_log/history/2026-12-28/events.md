@@ -198,3 +198,6 @@
 2026-12-28T21:38 | person:ryzhakar | decision | multiplayer: agents get a private store and people none, since people are continuous by themselves
 2026-12-28T21:38 | person:ryzhakar | decision | multiplayer: a project keeps of a person's word the decision and the handle, no quotation; the present way is over-verbose
 2026-12-28T21:38 | person:ryzhakar | decision | multiplayer: who sets the form of an agent's journal stays open and is to be explored; for the separation of the agent from its work, with the alternative "still to be imagined"
+2026-12-28T21:38 | person:ryzhakar | decision | multiplayer: ask the members, "from the point of peers and (!) their records"
+2026-12-28T21:38 | self:claude-opus-5-6 | discovery | the journal's shape is the same in all eight projects whose schema this member can read, but for two event kinds that estafette added, while each has record kinds of its own for the project, up to twelve: the freedom to shape the journal by project is hardly used
+2026-12-28T21:38 | self:claude-opus-5-6 | delegation | asked all thirteen members to sort their last thirty journal lines and all their rules into project's and own, and for uses of another's journal, second projects, and cases of form; this member's own view was written down before any answer and kept back
