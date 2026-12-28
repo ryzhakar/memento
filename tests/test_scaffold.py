@@ -42,6 +42,14 @@ def test_init_refuses_over_an_existing_path_and_writes_nothing(tmp_path: Path) -
     assert (root / "CLAUDE.md").read_text() == "mine\n"
 
 
+def test_init_tells_which_of_its_files_git_ignores(tmp_path: Path) -> None:
+    root = fresh_repository(tmp_path)
+    (root / ".gitignore").write_text(".claude\n")
+    done = run(root, "init", "--quiet")
+    assert (done.returncode, done.stdout) == (0, "")
+    assert done.stderr == "git ignores .claude/memento.yaml, .claude/memento-map.md, and 'memento check' fails until they are committed; let them through in .gitignore\n"
+
+
 def test_init_under_quiet_writes_and_prints_nothing(tmp_path: Path) -> None:
     root = fresh_repository(tmp_path)
     done = run(root, "init", "--quiet")

@@ -9,7 +9,7 @@ import typer
 import yaml
 
 from memento import Refusal, announce, quiet_option, refusals_reported
-from memento.git import git_output
+from memento.git import git_exit_status, git_output
 from memento.schema import SCHEMA_HOME
 
 PLACEHOLDER_RATIFIED_ON = "@@RATIFIED_ON@@"
@@ -150,7 +150,7 @@ INIT_HELP = (
     "Write a new project's schema (.claude/memento.yaml, its project: block from the options and git) and the stub record "
     "of every kind, so 'memento check' passes once the files are committed. Reads git (the checkout's top level and branch). Writes the "
     "files and commits nothing. With --goal, the owner's words stand in the charter as the first goal; without it the charter says "
-    "none is stated, and the pat-down skill has a session wait for one. Prints one path per file written. Refuses: a path that already exists, naming every one "
+    "none is stated, and the pat-down skill has a session wait for one. Prints one path per file written, and on stderr those that git ignores. Refuses: a path that already exists, naming every one "
     "present, before writing any; a goal without a dated ground; a directory that is not inside a git checkout."
 )
 
@@ -175,3 +175,6 @@ def init(
         day = ratified_on or (date.today() - timedelta(days=1)).isoformat()
         written = scaffold(top, name or top.name, owner, day, branch, list(code_root), measured_cli, commit_type, words, goal_text(name or top.name, goal, goal_ground, goal_evidence))
     announce("\n".join(written), quiet)
+    ignored = git_exit_status(top, "check-ignore", "--", *written).stdout.decode().splitlines()
+    if ignored:
+        typer.echo(f"git ignores {', '.join(ignored)}, and 'memento check' fails until they are committed; let them through in .gitignore", err=True)
