@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from memento.journal_checks import holds_owner_decision_at
+from memento.journal_checks import holds_ruling_at
 from tests.conftest import HISTORY, SCHEMA_PATH, commit_tree, git, replace_once, run_memento
 from tests.test_journal import append_line, check_findings, commit_recipes_at
 
@@ -132,9 +132,9 @@ def test_heads_own_commit_and_an_earlier_one_are_in_heads_history(corrigible_tre
 @pytest.mark.parametrize(
     ("ruling", "problem"),
     [
-        (f"{OPEN_EVENTS} {SELF_DECISION_MINUTE}", f"ruling {OPEN_EVENTS} holds no 'owner | decision' line at {SELF_DECISION_MINUTE}"),
-        (f"{OPEN_EVENTS} {OWNER_DISCOVERY_MINUTE}", f"ruling {OPEN_EVENTS} holds no 'owner | decision' line at {OWNER_DISCOVERY_MINUTE}"),
-        (f"{OPEN_EVENTS} {NO_LINE_MINUTE}", f"ruling {OPEN_EVENTS} holds no 'owner | decision' line at {NO_LINE_MINUTE}"),
+        (f"{OPEN_EVENTS} {SELF_DECISION_MINUTE}", f"ruling {OPEN_EVENTS} holds no decision line of a person at {SELF_DECISION_MINUTE}"),
+        (f"{OPEN_EVENTS} {OWNER_DISCOVERY_MINUTE}", f"ruling {OPEN_EVENTS} holds no decision line of a person at {OWNER_DISCOVERY_MINUTE}"),
+        (f"{OPEN_EVENTS} {NO_LINE_MINUTE}", f"ruling {OPEN_EVENTS} holds no decision line of a person at {NO_LINE_MINUTE}"),
         (f"{SESSION} {OWNER_DECISION_MINUTE}", f"ruling {SESSION} is not an events file"),
     ],
 )
@@ -158,12 +158,12 @@ def test_a_ruling_in_a_file_that_does_not_exist_fails_beside_the_pointer_check(c
     assert [finding.endswith(f"points at '{ABSENT_EVENTS}', which does not exist") for finding in findings[1:]] == [True]
 
 
-@pytest.mark.parametrize("actor", ["owner", "owner:Test Owner"])
-def test_a_ruling_resolves_for_the_owner_bare_or_stamped_with_an_identity(actor: str) -> None:
+@pytest.mark.parametrize("actor", ["person:robin", "user", "owner", "owner:Test Owner"])
+def test_a_ruling_resolves_for_a_person_the_user_and_the_owner_of_earlier_lines(actor: str) -> None:
     text = f"{OWNER_DECISION_MINUTE} | {actor} | decision | the owner's ruling"
-    assert holds_owner_decision_at(text, OWNER_DECISION_MINUTE)
+    assert holds_ruling_at(text, OWNER_DECISION_MINUTE)
 
 
 def test_a_ruling_does_not_resolve_for_another_actor() -> None:
     text = f"{OWNER_DECISION_MINUTE} | self:claude-sonnet-5-5 | decision | not the owner"
-    assert not holds_owner_decision_at(text, OWNER_DECISION_MINUTE)
+    assert not holds_ruling_at(text, OWNER_DECISION_MINUTE)

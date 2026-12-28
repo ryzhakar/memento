@@ -11,7 +11,7 @@ kinds:
     tier: charter
     load: self
     budget_tokens: 1500
-    verification: owner-stated
+    verification: person-stated
     sections: [Condition, Session start, Goals, Prime directives, Pointers]
     goal_fields: [object, evidence, ground, constraints]
     format: >
@@ -20,21 +20,20 @@ kinds:
       sequence. Each goal: `### Goal <n> · <name> · <finite | standing> ·
       <status>`, then one `- <field>:` bullet per goal field, evidence for
       finite goals only. Each prime directive: one bullet ending in `Ground:` and
-      dated owner statement or commit.
+      a person's dated statement or commit.
     admission: >
-      Owner-authored or owner-directed only; no facts, no history. Corrected in
-      place on owner ruling.
+      Written or directed by the person who decides on the standing rules; no
+      facts, no history. Corrected in place on their ruling.
 
   frame:
     home: docs/ground-truth.md
     tier: charter
     load: self
     budget_tokens: 3300
-    verification: owner-stated
+    verification: person-stated
     admission: >
       The problem as given: terms, data, constraints, evaluation protocol.
-      Refuses goals, measurements of what was built, and history. Owner rulings
-      only.
+      Refuses goals, measurements of what was built, and history. Rulings only.
 
   directive:
     home: docs/conventions.md
@@ -42,7 +41,7 @@ kinds:
     load: self
     budget_tokens: 18000
     verification: grounded
-    headings: [commit & merge, code, measuring & quoting, reviewing & tests, writing craft, delegating agents, owner]
+    headings: [commit & merge, code, measuring & quoting, reviewing & tests, writing craft, delegating agents, people]
     labels: [when, do, never, why, ground, except]
     required_labels: [when, do, ground]
     label_width: 8
@@ -51,7 +50,7 @@ kinds:
       of hyphen-joined lowercase words, unique in file, then one line per label
       in labels' order, each padded to label_width; every block carries required
       labels. except names known misapplication; ground names committed path,
-      commit SHA, record heading or dated owner ruling.
+      commit SHA, record heading or a person's dated ruling.
     admission: >
       Project-local rules, and project-local clarifications or extensions of
       third-party instructions. Refuses what the system is (fact), incident
@@ -93,10 +92,10 @@ kinds:
     tier: dossier
     load: self
     budget_tokens: 5000
-    verification: owner-stated
+    verification: person-stated
     admission: >
-      This file. Amended on the owner's word alone; each amendment an events
-      line naming what it replaced.
+      This file. Amended on the word of the person who decides on the shape of
+      the records alone; each amendment an events line naming what it replaced.
 
   map:
     home: .claude/memento-map.md
@@ -133,7 +132,7 @@ kinds:
     tier: journal
     load: start
     verification: witnessed
-    actors: [owner, self, "agent:<name>", "tool:<name>"]
+    actors: ["person:<handle>", user, self, "subagent:<name>", "peer:<name>", "tool:<name>"]
     format: >
       One line per event: `YYYY-MM-DDTHH:MM | actor | kind | what`, actor one
       of actors, kind an event kind below, times never decreasing. Span start
@@ -223,7 +222,7 @@ filing:
 verification_depths:
   none: Stands by being written.
   witnessed: Written from the event, in its span, never reconstructed later.
-  owner-stated: Stands on the owner's word, with the owner's date and framing.
+  person-stated: Stands on the word of the person who decides on it, with their date and framing.
   measured: Checked against source or measurement; carries that date. An undated count fails.
   grounded: States the fact, goal, frame or ruling it rests on, in the entry.
   reconciled: Every row names an existing home; every non-latent record has a row.
@@ -243,9 +242,9 @@ kind_form:
 
 provenance_form:
   written_as: Inline attribution in the record's text; events lines carry it in their fields.
-  author_class: '"owner ruling" (owner), "measured" or "witnessed" (self), a tool name (substrate), "reported by <name>" (peer). No attributing word means unknown.'
-  owner: the owner.
-  example: '"— owner ruling, 2000-01-01, grounded on CLAUDE.md@<sha>"; "— measured, 2000-01-01".'
+  author_class: '"ruling" (a person), "measured" or "witnessed" (self), a tool name (substrate), "reported by <name>" (peer). No attributing word means unknown.'
+  people: The user, the human at the session's keyboard, decides on everything here.
+  example: '"— ruling, 2000-01-01, grounded on CLAUDE.md@<sha>"; "— measured, 2000-01-01".'
   pointer_durability: Every path a mark names is committed, or commit SHA. recon/ carries no provenance.
 
 # Files in the record space that are no records; a path ending in / covers all beneath it:

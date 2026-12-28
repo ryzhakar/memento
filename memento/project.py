@@ -19,7 +19,7 @@ RULING_SEPARATOR = " "
 
 
 class JournalCorrection(BaseModel):
-    """A commit the owner ruled may change written journal lines, and the events path and minute of the owner decision line recording that ruling."""
+    """A commit that a person ruled may change written journal lines, and the events path and minute of the decision line recording that ruling."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     commit: Annotated[str, StringConstraints(pattern=rf"^{FULL_SHA}$")]

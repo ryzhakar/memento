@@ -6,11 +6,14 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from memento import Environment
 from memento.__main__ import CHECKS, app
+from memento.actor import ACTOR_FORMS, EARLIER_ACTOR_FORMS
 from memento.git import git_exit_status
+from memento.schema import structure_disagreements
 from memento.store import Store
 from tests.conftest import FIXED_NOW, HISTORY, KEEPER, git, replace_once, run_memento
 
@@ -48,7 +51,7 @@ def test_a_kind_the_events_file_does_not_take_is_refused_naming_where_it_goes(re
 
 @pytest.mark.parametrize("actor", ["agent:", "agents:J-b", "Owner", "tool:a b"])
 def test_an_actor_outside_the_four_forms_is_refused(record_tree: Path, actor: str) -> None:
-    assert_refused(record_tree, f"actor '{actor}' is not owner[:<identity>], self[:<model>], subagent:<name>, peer:<name>, agent:<name> or tool:<name>", actor, "decision", "x")
+    assert_refused(record_tree, f"actor '{actor}' is not person:<handle>, user, self[:<model>], subagent:<name>, peer:<name> or tool:<name> (owner[:<identity>] and agent:<name> still read)", actor, "decision", "x")
 
 
 @pytest.mark.parametrize(
@@ -136,7 +139,7 @@ def test_a_schema_whose_actors_memento_does_not_know_is_refused(record_tree: Pat
     replace_once(record_tree, ".claude/memento.yaml", "    - tool:<name>\n", "")
     message = (
         "schema declares events actors ['owner', 'self', 'agent:<name>']; "
-        "memento knows ['owner', 'self', 'agent:<name>', 'tool:<name>']; amend the module with the schema"
+        "memento knows ['person:<handle>', 'user', 'self', 'subagent:<name>', 'peer:<name>', 'tool:<name>']; amend the module with the schema"
     )
     assert_refused(record_tree, message, "self", "decision", "x")
 
@@ -201,7 +204,7 @@ VALID_FIRST_TWO = "owner | decision | the first is decided\nself | decision | th
 @pytest.mark.parametrize(
     ("third", "message"),
     [
-        ("Owner | decision | x", "stdin line 3: actor 'Owner' is not owner[:<identity>], self[:<model>], subagent:<name>, peer:<name>, agent:<name> or tool:<name>"),
+        ("Owner | decision | x", "stdin line 3: actor 'Owner' is not person:<handle>, user, self[:<model>], subagent:<name>, peer:<name> or tool:<name> (owner[:<identity>] and agent:<name> still read)"),
         ("self | decided | x", "stdin line 3: 'decided' is not an event kind (decision, discovery, commitment, delegation, receipt, attenuation)"),
         ("self | failure | x", "stdin line 3: a failure is written by 'memento failure add', which writes its entry and its events line together"),
         ("self | decision |  indented", "stdin line 3: what must start with a visible character"),
@@ -247,13 +250,27 @@ def test_stdin_events_land_in_the_named_span(record_tree: Path) -> None:
     assert (record_tree / OPEN_EVENTS_FILE).read_bytes() == main_before
 
 
-def test_the_owner_is_stamped_with_the_git_identity_and_this_session_with_its_model(record_tree: Path) -> None:
-    run_memento(record_tree, "events", "add", "owner", "decision", "ruled", owner_identity="Robin Sample")
+def test_this_session_is_stamped_with_its_model(record_tree: Path) -> None:
     run_memento(record_tree, "events", "add", "self", "decision", "built", model="claude-sonnet-5-5")
-    text = (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
-    assert "| owner:Robin Sample | decision | ruled\n" in text
-    assert "| self:claude-sonnet-5-5 | decision | built\n" in text
+    assert "| self:claude-sonnet-5-5 | decision | built\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
     assert run_memento(record_tree, "check").exit_code == 0
+
+
+@pytest.mark.parametrize("actor", ["person:robin", "user", "owner", "owner:Someone Else"])
+def test_a_human_is_written_as_the_line_names_them_and_never_by_gits_user_name(record_tree: Path, actor: str) -> None:
+    git(record_tree, "config", "user.name", "Robin Sample")
+    run_memento(record_tree, "events", "add", actor, "decision", "ruled")
+    text = (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
+    assert f"| {actor} | decision | ruled\n" in text
+    assert "Robin Sample" not in text
+    assert run_memento(record_tree, "check").exit_code == 0
+
+
+def test_the_actors_of_a_schema_written_before_handles_still_agree(record_tree: Path) -> None:
+    schema = yaml.safe_load((record_tree / ".claude/memento.yaml").read_text(encoding="utf-8"))
+    for forms in (EARLIER_ACTOR_FORMS, ACTOR_FORMS):
+        schema["kinds"]["events"]["actors"] = list(forms)
+        assert structure_disagreements(schema) == []
 
 
 @pytest.mark.parametrize("model", ["zai-org/GLM-5.3", "bienenelfe-1:latest", "claude-opus-5-6[1m]"])
@@ -263,17 +280,9 @@ def test_a_model_name_of_any_provider_stays_on_the_line(record_tree: Path, model
     assert run_memento(record_tree, "check").exit_code == 0
 
 
-def test_an_actor_the_caller_already_spelled_in_full_is_left_as_written(record_tree: Path) -> None:
-    run_memento(record_tree, "events", "add", "owner:Someone Else", "decision", "ruled", owner_identity="Robin Sample")
-    assert "| owner:Someone Else | decision | ruled\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
-
-
-def test_without_an_identity_or_model_the_actor_stays_as_given(record_tree: Path) -> None:
-    run_memento(record_tree, "events", "add", "owner", "decision", "ruled")
+def test_without_a_model_this_session_stays_as_given(record_tree: Path) -> None:
     run_memento(record_tree, "events", "add", "self", "decision", "built")
-    text = (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
-    assert "| owner | decision | ruled\n" in text
-    assert "| self | decision | built\n" in text
+    assert "| self | decision | built\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")
 
 
 def test_a_subagent_and_a_peer_are_actors_beside_the_older_agent_form(record_tree: Path) -> None:

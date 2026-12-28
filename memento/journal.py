@@ -10,7 +10,7 @@ import re
 import typer
 
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
-from memento.actor import MODEL_NAME, Actor, Owner, Self_, parse_actor
+from memento.actor import MODEL_NAME, Actor, Self_, parse_actor
 from memento.clock import minute
 from memento.findings import split_entries
 from memento.journal_git import found_head
@@ -116,10 +116,7 @@ def event_kind(text: str) -> str:
 
 
 def stamped_actor(actor: Actor, environment: Environment) -> Actor:
-    """The actor with what only the machine knows added: the owner's identity, and this session's model, each when the environment holds it."""
-    if isinstance(actor, Owner) and actor.identity is None:
-        identity = environment.owner_identity()
-        return Owner(identity=identity) if identity and "|" not in identity else actor
+    """The actor with what only the machine knows added: this session's model, when the environment holds it."""
     if isinstance(actor, Self_) and actor.model is None:
         model = environment.model()
         return Self_(model=model) if model and re.fullmatch(MODEL_NAME, model) else actor
@@ -245,7 +242,7 @@ def record_events(environment: Environment, requests: Sequence[EventRequest], wa
         "(the events home, <span date>/events.md or <span date>/events-<suffix>.md), stamped by the clock, blanks at its end dropped. With --stdin, append one such "
         "line per stdin line '<actor> | <kind> | <what>' (a what may hold further ' | '), all in one act and all stamped alike. "
         "Reads .claude/memento.yaml and the events files; prints '<events file>: <line>' per line written. Refuses: a kind other than "
-        "decision, discovery, commitment, delegation, receipt, attenuation or one the schema's events block routes to events; an actor other than owner[:<identity>], self[:<model>], subagent:<name>, peer:<name>, agent:<name> or tool:<name>; "
+        "decision, discovery, commitment, delegation, receipt, attenuation or one the schema's events block routes to events; an actor other than person:<handle>, user, self[:<model>], subagent:<name>, peer:<name> or tool:<name>; "
         "a what that is not one line; --stdin beside an actor, kind or what, or neither of them; a stdin with no line, or a stdin line "
         "off '<actor> | <kind> | <what>' or holding an invalid part, which refuses the whole batch naming its line number; "
         "a --span or MEMENTO_SPAN off the '<date>[-<suffix>]' shape, naming no events file, or naming a closed span; "
@@ -256,7 +253,7 @@ def record_events(environment: Environment, requests: Sequence[EventRequest], wa
 )
 def add(
     ctx: typer.Context,
-    actor: str | None = typer.Argument(None, help="owner, self, subagent:<name>, peer:<name> or tool:<name> (agent:<name> still reads). owner is written as owner:<git user name> and self as self:<model> when the machine knows them, the model read from the harness transcript and else from MEMENTO_MODEL. Omitted with --stdin."),
+    actor: str | None = typer.Argument(None, help="person:<handle> for a person who decides here, by the handle they chose, which the committed journal shows; user for the human at the keyboard whom no handle names; self, subagent:<name>, peer:<name> or tool:<name> (owner and agent:<name> still read). self is written as self:<model> when the machine knows it, the model read from the harness transcript and else from MEMENTO_MODEL. Omitted with --stdin."),
     kind: str | None = typer.Argument(None, help="decision, discovery, commitment, delegation, receipt, attenuation, or a kind of the project's own that the schema routes to events. Omitted with --stdin."),
     what: list[str] | None = typer.Argument(None, help="What happened; several words are joined by single spaces. Omitted with --stdin."),
     stdin: bool = typer.Option(False, "--stdin", help="Read one event per stdin line, '<actor> | <kind> | <what>', and append them all in one act."),

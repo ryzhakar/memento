@@ -8,7 +8,7 @@ from typing import Any, Literal, get_args
 import yaml
 
 from memento import Refusal
-from memento.actor import ACTOR_FORMS
+from memento.actor import ACTOR_FORMS, EARLIER_ACTOR_FORMS
 from memento.findings import Corpus, Finding, fail, schema_mapping
 from memento.git import is_worktree, main_checkout, tracked_files
 
@@ -20,7 +20,7 @@ ISO_DATE_SEGMENT = r"\d{4}-\d{2}-\d{2}"
 ANY_SEGMENT_RUN = r"[^/]*"
 ANYTHING_BENEATH = r".+"
 AMEND_TOGETHER = "amend the module with the schema"
-OWNER_STATED = "owner-stated"
+PERSON_STATED = ("person-stated", "owner-stated")
 EXACT_HOME_RANK = 0
 WILDCARD_HOME_RANK = 1
 DIRECTORY_HOME_RANK = 2
@@ -110,7 +110,7 @@ def structure_disagreements(schema: Schema) -> list[str]:
     misrouted = {kind: route for kind, route in declared_routes.items() if kind not in KNOWN_EVENT_ROUTES and route != EVENTS_KIND}
     if misrouted:
         disagreements.append(f"schema routes its own event kinds {misrouted} elsewhere than to {EVENTS_KIND}")
-    if declared_actors != list(ACTOR_FORMS):
+    if declared_actors not in (list(ACTOR_FORMS), list(EARLIER_ACTOR_FORMS)):
         disagreements.append(f"schema declares events actors {declared_actors}; memento knows {list(ACTOR_FORMS)}")
     return disagreements + span_home_disagreements(schema)
 
@@ -134,23 +134,23 @@ def agreeing_schema(root: Path) -> Schema:
     return schema
 
 
-def owner_only_kinds(schema: Schema) -> list[str]:
-    """The kinds the schema marks owner-stated, which memento never writes."""
-    return [kind for kind, spec in schema["kinds"].items() if spec.get("verification") == OWNER_STATED]
+def person_only_kinds(schema: Schema) -> list[str]:
+    """The kinds the schema marks as stated by a person, which memento never writes."""
+    return [kind for kind, spec in schema["kinds"].items() if spec.get("verification") in PERSON_STATED]
 
 
-def owner_only_group_disagreements(schema: Schema, registered_groups: Collection[str]) -> list[str]:
-    """Each owner-only kind for which memento registers a command group."""
+def person_only_group_disagreements(schema: Schema, registered_groups: Collection[str]) -> list[str]:
+    """Each kind left to a person for which memento registers a command group."""
     return [
-        f"schema marks {kind} {OWNER_STATED}; memento registers a '{kind}' group"
-        for kind in owner_only_kinds(schema)
+        f"schema marks {kind} {schema['kinds'][kind]['verification']}; memento registers a '{kind}' group"
+        for kind in person_only_kinds(schema)
         if kind in registered_groups
     ]
 
 
 def check_structure(corpus: Corpus, registered_groups: Collection[str]) -> Iterator[Finding]:
-    """Fail the schema wherever its declared structure differs from memento's, or an owner-only kind has a group."""
-    disagreements = structure_disagreements(corpus.schema) + owner_only_group_disagreements(corpus.schema, registered_groups)
+    """Fail the schema wherever its declared structure differs from memento's, or a kind left to a person has a group."""
+    disagreements = structure_disagreements(corpus.schema) + person_only_group_disagreements(corpus.schema, registered_groups)
     for disagreement in disagreements:
         yield fail(SCHEMA_HOME, f"{disagreement}; {AMEND_TOGETHER}")
 

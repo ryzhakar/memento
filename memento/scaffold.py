@@ -13,7 +13,7 @@ from memento.git import git_exit_status, git_output
 from memento.schema import SCHEMA_HOME
 
 PLACEHOLDER_RATIFIED_ON = "@@RATIFIED_ON@@"
-PLACEHOLDER_OWNER = "@@OWNER@@"
+PLACEHOLDER_PERSON = "@@PERSON@@"
 PLACEHOLDER_TODAY = "@@TODAY@@"
 CHARTER_STUB = """# {name}
 
@@ -36,21 +36,22 @@ Each session opens with no memory of the last. What is written here and in the r
 
 ## Prime directives
 
-None stated by the owner.
+None stated.
 
 ## Pointers
 
 - Record map: `.claude/memento-map.md`.
 - On need: `docs/capabilities.md` (what the system is and does).
 """
-NO_GOAL = "None stated by the owner."
-UNSAID = "none stated by the owner"
+NO_GOAL = "None stated."
+UNSAID = "none stated"
+NOBODY_NAMED = "The user, the human at the session's keyboard, decides on everything here"
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 STUBS = {
-    "docs/ground-truth.md": "# Project Ground Truth\n\nNot yet written: the owner authors this file.\n",
+    "docs/ground-truth.md": "# Project Ground Truth\n\nNot yet written: the person who decides on the standing rules authors this file.\n",
     "docs/conventions.md": (
         "# Conventions\n\n## commit & merge\n\n## code\n\n## measuring & quoting\n\n## reviewing & tests\n\n"
-        "## writing craft\n\n## delegating agents\n\n## owner\n"
+        "## writing craft\n\n## delegating agents\n\n## people\n"
     ),
     "docs/architecture_log.md": "# Architecture Log\n",
     "docs/capabilities.md": "# Capabilities\n",
@@ -74,13 +75,13 @@ MAP_STUB_HEAD = "# {name} map\n\n| path | kind | load | purpose |\n|---|---|---|
 
 
 def goal_text(name: str, goal: str | None, ground: str | None, evidence: str | None) -> str:
-    """The charter's first goal in the owner's words, or the line saying the owner stated none; refuse words whose origin is not named."""
+    """The charter's first goal in a person's words, or the line saying that none is stated; refuse words whose origin is not named."""
     if goal is None:
         if ground is not None or evidence is not None:
-            raise Refusal("--goal-ground and --goal-evidence speak of a goal; give the owner's words in --goal")
+            raise Refusal("--goal-ground and --goal-evidence speak of a goal; give the person's words in --goal")
         return NO_GOAL
     if ground is None or ISO_DATE.search(ground) is None:
-        raise Refusal("--goal needs --goal-ground: who said it, the day as YYYY-MM-DD, and where the words stand; only the owner states a goal")
+        raise Refusal("--goal needs --goal-ground: who said it, the day as YYYY-MM-DD, and where the words stand; only the person who decides on the goal states one")
     given = {"--goal": goal, "--goal-ground": ground} | ({} if evidence is None else {"--goal-evidence": evidence})
     for option, text in given.items():
         if not text.strip() or len(text.splitlines()) != 1:
@@ -114,24 +115,24 @@ def project_block(ratified_on: str, main_branch: str, code_roots: list[str], mea
     return yaml.safe_dump(block, sort_keys=False)
 
 
-def schema_text(owner: str, ratified_on: str, today: str, project: str) -> str:
+def schema_text(person: str | None, ratified_on: str, today: str, project: str) -> str:
     """The scaffold schema with its placeholders filled and the `project:` block appended."""
     template = resources.files("memento").joinpath("scaffold/memento.yaml").read_text()
-    filled = template.replace(PLACEHOLDER_RATIFIED_ON, ratified_on).replace(PLACEHOLDER_OWNER, owner).replace(PLACEHOLDER_TODAY, today)
+    filled = template.replace(PLACEHOLDER_RATIFIED_ON, ratified_on).replace(PLACEHOLDER_PERSON, NOBODY_NAMED if person is None else f"{person} decides on everything here").replace(PLACEHOLDER_TODAY, today)
     return filled + "\n" + project
 
 
 def shipped_default() -> str:
     """The text of the plugin's `config/default.yaml`: the scaffold schema with neutral values, generated so the two never differ."""
     project = project_block("2000-01-01", "main", [], "", "docs", 9)
-    return schema_text("the owner", "2000-01-01", "2000-01-01", project)
+    return schema_text(None, "2000-01-01", "2000-01-01", project)
 
 
-def scaffold(root: Path, name: str, owner: str, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int, goal: str = NO_GOAL) -> list[str]:
+def scaffold(root: Path, name: str, person: str | None, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int, goal: str = NO_GOAL) -> list[str]:
     """Write the schema and every stub under root, refusing to touch a path that already exists; return the paths written."""
     project = project_block(ratified_on, main_branch, code_roots, measured_cli, commit_type, words)
     files = {
-        SCHEMA_HOME: schema_text(owner, ratified_on, date.today().isoformat(), project),
+        SCHEMA_HOME: schema_text(person, ratified_on, date.today().isoformat(), project),
         "CLAUDE.md": CHARTER_STUB.format(name=name, goal=goal),
         ".claude/memento-map.md": map_stub(name),
         **STUBS,
@@ -149,7 +150,7 @@ def scaffold(root: Path, name: str, owner: str, ratified_on: str, main_branch: s
 INIT_HELP = (
     "Write a new project's schema (.claude/memento.yaml, its project: block from the options and git) and the stub record "
     "of every kind, so 'memento check' passes once the files are committed. Reads git (the checkout's top level and branch). Writes the "
-    "files and commits nothing. With --goal, the owner's words stand in the charter as the first goal; without it the charter says "
+    "files and commits nothing. With --goal, the person's words stand in the charter as the first goal; without it the charter says "
     "none is stated, and the pat-down skill has a session wait for one. Prints one path per file written, and on stderr those that git ignores. Refuses: a path that already exists, naming every one "
     "present, before writing any; a goal without a dated ground; a directory that is not inside a git checkout."
 )
@@ -157,13 +158,13 @@ INIT_HELP = (
 
 def init(
     name: str | None = typer.Option(None, help="The project's name, for the charter's title; the checkout's directory name when omitted."),
-    owner: str = typer.Option("the owner", help="The owner, as the provenance form names them."),
+    person: str | None = typer.Option(None, "--person", "--owner", help="The handle of the person who decides on everything in this project, as they chose it; the committed schema shows it. Omitted, the schema names nobody and the user decides."),
     ratified_on: str | None = typer.Option(None, help="The day before setup, 'YYYY-MM-DD'; yesterday when omitted, so no date exempts any file."),
     code_root: list[str] = typer.Option([], help="A directory of code the pointer scan reads; repeat for several."),
     measured_cli: str = typer.Option("", help="The CLI file whose commands the measurement stage check reads; empty when the project has none."),
     commit_type: str = typer.Option("docs", help="The type word `memento commit` prefixes."),
     words: int = typer.Option(9, help="The most words a `memento commit` subject may hold."),
-    goal: str | None = typer.Option(None, help="The first goal, in the owner's own words, on one line; written as a quotation."),
+    goal: str | None = typer.Option(None, help="The first goal, in the words of the person who decides on it, on one line; written as a quotation."),
     goal_ground: str | None = typer.Option(None, help="Who said it, the day as YYYY-MM-DD, and where the words stand; required with --goal."),
     goal_evidence: str | None = typer.Option(None, help="What shows the goal is reached; makes the goal finite. Without it the goal is standing."),
     quiet: bool = quiet_option(),
@@ -173,7 +174,7 @@ def init(
         top = Path(git_output(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         branch = git_output(top, "branch", "--show-current").strip() or "main"
         day = ratified_on or (date.today() - timedelta(days=1)).isoformat()
-        written = scaffold(top, name or top.name, owner, day, branch, list(code_root), measured_cli, commit_type, words, goal_text(name or top.name, goal, goal_ground, goal_evidence))
+        written = scaffold(top, name or top.name, person, day, branch, list(code_root), measured_cli, commit_type, words, goal_text(name or top.name, goal, goal_ground, goal_evidence))
     announce("\n".join(written), quiet)
     ignored = git_exit_status(top, "check-ignore", "--", *written).stdout.decode().splitlines()
     if ignored:

@@ -116,12 +116,6 @@ def project_root() -> Path:
     return Path(shown.stdout.decode("utf-8").strip()).resolve()
 
 
-def git_identity(root: Path) -> str | None:
-    """The git user name configured for the checkout, the owner's identity, or None when none is set."""
-    named = git_exit_status(root, "config", "user.name")
-    return named.stdout.decode("utf-8").strip() or None if named.returncode == 0 else None
-
-
 def model_from_environment() -> str | None:
     """The model this session runs, read from the harness transcript, else from the MEMENTO_MODEL variable, else None."""
     return detect_model(os.environ)
@@ -132,7 +126,7 @@ def main() -> None:
     if sys.argv[1:] == ["--version"]:
         app()
     root = project_root()
-    app(obj=Environment(store=Store(root=root, replace_file=os.replace), now=clock.now, checks=CHECKS, run_git=git_exit_status, owner_identity=partial(git_identity, root), model=model_from_environment))
+    app(obj=Environment(store=Store(root=root, replace_file=os.replace), now=clock.now, checks=CHECKS, run_git=git_exit_status, model=model_from_environment))
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ PLANTS: dict[str, tuple[Callable[[Path], None], str]] = {
     "a pointer at a missing file": (lambda root: replace_once(root, CAPABILITIES, "slices its input.", "slices its input (see docs/nowhere.md)."), "points at 'docs/nowhere.md', which does not exist"),
     "a map row of an undeclared kind": (lambda root: replace_once(root, ".claude/memento-map.md", "| fact |", "| factoid |"), "kind 'factoid' is not declared in the schema"),
     "an events line whose time runs backwards": (lambda root: append_to(root, OPEN_DAY, "2026-10-01T00:01 | self | decision | early\n"), "goes back from"),
-    "an events line off the actor forms": (lambda root: append_to(root, OPEN_DAY, "2026-10-01T23:59 | nobody | decision | x\n"), "actor 'nobody' is not owner"),
+    "an events line off the actor forms": (lambda root: append_to(root, OPEN_DAY, "2026-10-01T23:59 | nobody | decision | x\n"), "actor 'nobody' is not person:<handle>"),
     "a charter section out of its names": (lambda root: replace_once(root, "CLAUDE.md", "## Pointers", "## Elsewhere"), "do not follow the schema's"),
     "a rule with no ground": (lambda root: replace_once(root, "docs/conventions.md", "ground  owner ruling 2026-08-04\n", ""), "missing ground"),
     "a close block label misspelt": (lambda root: replace_once(root, f"{CLOSED_DAY}session.md", "next", "nxt"), "line outside the close fields"),

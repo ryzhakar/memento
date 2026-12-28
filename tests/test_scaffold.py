@@ -50,6 +50,18 @@ def test_init_tells_which_of_its_files_git_ignores(tmp_path: Path) -> None:
     assert done.stderr == "git ignores .claude/memento.yaml, .claude/memento-map.md, and 'memento check' fails until they are committed; let them through in .gitignore\n"
 
 
+@pytest.mark.parametrize("option", ["--person", "--owner"])
+def test_init_names_the_handle_it_was_given_and_nobody_otherwise(tmp_path: Path, option: str) -> None:
+    for name, options, said in (("named", [option, "robin"], "people: robin decides on everything here."), ("unnamed", [], "people: The user, the human at the session's keyboard, decides on everything here.")):
+        (tmp_path / name).mkdir()
+        root = fresh_repository(tmp_path / name)
+        subprocess.run(["git", "config", "user.name", "Robin Sample"], cwd=root, check=True)
+        run(root, "init", *options)
+        schema = (root / ".claude/memento.yaml").read_text()
+        assert said in schema
+        assert "Robin Sample" not in schema
+
+
 def test_init_under_quiet_writes_and_prints_nothing(tmp_path: Path) -> None:
     root = fresh_repository(tmp_path)
     done = run(root, "init", "--quiet")
@@ -113,8 +125,8 @@ def test_init_quotes_the_owners_words_as_a_standing_goal_that_passes_the_check(t
     assert done.returncode == 0, done.stderr
     charter = (root / "CLAUDE.md").read_text()
     assert "### Goal 1 · archive · standing · active\n" in charter
-    assert f'- object: "{GOAL}"\n- ground: {GROUND}\n- constraints: none stated by the owner.\n' in charter
-    assert "None stated by the owner.\n\n## Prime directives" not in charter
+    assert f'- object: "{GOAL}"\n- ground: {GROUND}\n- constraints: none stated.\n' in charter
+    assert "None stated.\n\n## Prime directives" not in charter
     commit_all(root)
     checked = run(root, "check")
     assert "records: 0 FAIL, 0 WARN" in checked.stdout, checked.stdout
@@ -135,7 +147,7 @@ def test_a_goal_with_evidence_is_finite_and_passes_the_check(tmp_path: Path) -> 
     [
         (["--goal", GOAL], "--goal needs --goal-ground"),
         (["--goal", GOAL, "--goal-ground", "the owner said so"], "--goal needs --goal-ground"),
-        (["--goal-ground", GROUND], "give the owner's words in --goal"),
+        (["--goal-ground", GROUND], "give the person's words in --goal"),
         (["--goal", "two\nlines", "--goal-ground", GROUND], "--goal takes one line"),
         (["--goal", " ", "--goal-ground", GROUND], "--goal takes one line"),
     ],

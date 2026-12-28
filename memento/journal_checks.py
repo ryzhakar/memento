@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 
 from memento import Refusal
-from memento.actor import Owner, parse_actor
+from memento.actor import Owner, Person, User, parse_actor
 from memento.clock import minute
 from memento.findings import Corpus, Finding, fail, split_entries
 from memento.git import is_ancestor
@@ -164,7 +164,7 @@ def check_journal_history(corpus: Corpus) -> Iterator[Finding]:
 
 
 def removed_line_findings(corpus: Corpus, start: HistoryStart) -> Iterator[Finding]:
-    """Fail every line a commit since the start removed from an events, session, failures or measurement file, except in a commit the project lists as an owner-ruled journal correction."""
+    """Fail every line a commit since the start removed from an events, session, failures or measurement file, except in a commit the project lists as a journal correction that a person ruled."""
     corrected = {correction.commit for correction in project_of(corpus.schema).journal_corrections}
     for removed in lines_removed_since(corpus.root, corpus.schema, start):
         if removed.sha not in corrected:
@@ -183,34 +183,34 @@ def alternation_findings(corpus: Corpus, start: HistoryStart) -> Iterator[Findin
             lineages[lineage] = mark.mark
 
 
-def is_owner(actor_field: str) -> bool:
-    """Whether an events line's actor field spells the owner, bare or stamped with an identity."""
+def is_a_persons(actor_field: str) -> bool:
+    """Whether an events line's actor field spells a human: a person by handle, the user, or the owner of the earlier lines."""
     try:
-        return isinstance(parse_actor(actor_field), Owner)
+        return isinstance(parse_actor(actor_field), (Person, User, Owner))
     except Refusal:
         return False
 
 
-def holds_owner_decision_at(events_text: str, stamp: str) -> bool:
-    """Whether an events file holds an owner decision line stamped at the minute."""
+def holds_ruling_at(events_text: str, stamp: str) -> bool:
+    """Whether an events file holds a person's decision line stamped at the minute."""
     lines = (event_fields_of_kind(line, DECISION_EVENT) for line in events_text.splitlines())
-    return any(fields is not None and fields[MINUTE_FIELD] == stamp and is_owner(fields[ACTOR_FIELD]) for fields in lines)
+    return any(fields is not None and fields[MINUTE_FIELD] == stamp and is_a_persons(fields[ACTOR_FIELD]) for fields in lines)
 
 
 def ruling_problem(corpus: Corpus, correction: JournalCorrection) -> str | None:
-    """Why a correction's ruling resolves to no owner decision line, or None when it resolves."""
+    """Why a correction's ruling resolves to no decision line of a person, or None when it resolves."""
     path, stamp = correction.ruling_path, correction.ruling_minute
     if kind_for(corpus.schema, path) != EVENTS_KIND:
         return f"ruling {path} is not an events file"
     if not corpus.exists(path):
         return f"ruling {path} does not exist"
-    if not holds_owner_decision_at(corpus.text(path), stamp):
-        return f"ruling {path} holds no 'owner | decision' line at {stamp}"
+    if not holds_ruling_at(corpus.text(path), stamp):
+        return f"ruling {path} holds no decision line of a person at {stamp}"
     return None
 
 
 def check_journal_corrections(corpus: Corpus) -> Iterator[Finding]:
-    """Fail a listed journal correction whose commit is not in HEAD's history, and one whose ruling resolves to no owner decision line at its minute."""
+    """Fail a listed journal correction whose commit is not in HEAD's history, and one whose ruling resolves to no decision line of a person at its minute."""
     for correction in project_of(corpus.schema).journal_corrections:
         if not is_ancestor(corpus.root, correction.commit, "HEAD"):
             yield fail(SCHEMA_HOME, f"journal correction commit {correction.commit} is not in HEAD's history")
