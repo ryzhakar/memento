@@ -1,7 +1,9 @@
 """Without uv the plugin says so and sends the agent to the skills' steps."""
 
+import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -37,6 +39,82 @@ def test_the_launcher_refuses_cleanly_when_uv_is_absent() -> None:
     assert done.returncode == 1
     assert "uv is not installed" in done.stderr
     assert "Traceback" not in done.stderr
+
+
+STUB_UV = """#!/bin/bash
+# Stands in for uv: notes each call, and installs a tool that prints its arguments, unless there is no network.
+echo "$*" >> "$HOME/uv-calls"
+sleep "${SLOW_LINE:-0}"
+[ -z "${NO_NETWORK:-}" ] || { echo "error: could not connect" >&2; exit 2; }
+mkdir -p "$UV_TOOL_DIR/memento/bin" "$UV_TOOL_BIN_DIR"
+ln -sfn /bin/sh "$UV_TOOL_DIR/memento/bin/python"
+printf '#!/bin/bash\\necho "ran $*" utf8=$PYTHONUTF8\\n' > "$UV_TOOL_BIN_DIR/memento"
+chmod +x "$UV_TOOL_BIN_DIR/memento"
+"""
+
+
+@pytest.fixture
+def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A home folder with a stand-in for uv on its path and nothing installed."""
+    home = tmp_path_factory.mktemp("home")
+    (home / "uv").write_text(STUB_UV)
+    (home / "uv").chmod(0o755)
+    return home
+
+
+def run_script(script: str, *args: str, home: Path, **variables: str) -> subprocess.CompletedProcess[str]:
+    """One of the plugin's scripts, run with the stand-in for uv first on the path."""
+    environment = {"PATH": f"{home}:{BARE_PATH}", "HOME": str(home), **variables}
+    return subprocess.run(["bash", str(PLUGIN / script), *args], capture_output=True, text=True, env=environment)
+
+
+def uv_calls(home: Path) -> list[str]:
+    return (home / "uv-calls").read_text().splitlines()
+
+
+def test_the_launcher_installs_its_release_once_and_then_needs_no_network(home: Path) -> None:
+    version = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["version"]
+    first = run_script("bin/memento", "check", home=home)
+    assert (first.returncode, first.stdout) == (0, "ran check utf8=1\n")
+    second = run_script("bin/memento", "events", "tail", home=home, NO_NETWORK="1")
+    assert (second.returncode, second.stdout) == (0, "ran events tail utf8=1\n")
+    assert len(uv_calls(home)) == 1
+    assert uv_calls(home)[0].endswith(f"memento@v{version}")
+
+
+def test_the_launcher_installs_again_when_its_python_is_gone(home: Path) -> None:
+    run_script("bin/memento", "check", home=home)
+    [python] = home.glob(".cache/memento/*/tools/memento/bin/python")
+    python.unlink()
+    python.symlink_to(home / "no-such-python")
+    assert run_script("bin/memento", "check", home=home).returncode == 0
+    assert len(uv_calls(home)) == 2
+
+
+def test_the_launcher_says_so_when_its_release_cannot_be_fetched(home: Path) -> None:
+    done = run_script("bin/memento", "check", home=home, NO_NETWORK="1")
+    assert done.returncode == 1
+    assert "could not be fetched" in done.stderr
+    assert "follow the steps each skill describes" in done.stderr
+
+
+def test_the_session_hook_tries_a_failing_launcher_once(project: Path, home: Path) -> None:
+    done = run_script("hooks/session-start.sh", home=home, CLAUDE_PROJECT_DIR=str(project), NO_NETWORK="1")
+    assert done.returncode == 0
+    assert "the memento tool did not run" in done.stdout
+    assert len(uv_calls(home)) == 1
+
+
+def test_the_session_hook_ends_in_time_on_a_slow_line_and_the_fetch_goes_on(project: Path, home: Path) -> None:
+    started = time.monotonic()
+    done = run_script("hooks/session-start.sh", home=home, CLAUDE_PROJECT_DIR=str(project), SLOW_LINE="8")
+    timeout = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
+    assert time.monotonic() - started < timeout - 2
+    assert "memento:init" in done.stdout
+    assert "still being fetched" in done.stdout
+    while not list(home.glob(".cache/memento/*/bin/memento")):
+        assert time.monotonic() - started < 30, "the fetch did not go on after the hook ended"
+        time.sleep(0.1)
 
 
 def test_every_skill_naming_a_verb_frames_it_as_an_option_where_uv_is_available() -> None:

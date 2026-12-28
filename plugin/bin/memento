@@ -1,13 +1,26 @@
 #!/bin/bash
 # Run the memento tool at the release matching this plugin's version, so skill text and tool never differ.
+# The release is installed once, under the user's cache, and later calls run that copy: uvx would ask GitHub for the tag at every call and fail without a network.
 # MEMENTO_FROM overrides the source (a path or a git URL), for testing a working tree.
 set -euo pipefail
 command -v uv >/dev/null 2>&1 || { echo "memento launcher: uv is not installed; follow the steps each skill describes instead" >&2; exit 1; }
+# Records are UTF-8, whatever this machine's locale says.
+export PYTHONUTF8=1
+if [ -n "${MEMENTO_FROM:-}" ]; then
+  if [ -d "$MEMENTO_FROM" ]; then
+    exec uvx --from "$MEMENTO_FROM" --with-editable "$MEMENTO_FROM" memento "$@"
+  fi
+  exec uvx --from "$MEMENTO_FROM" memento "$@"
+fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -1)"
 [ -n "$VERSION" ] || { echo "memento launcher: no version in $ROOT/.claude-plugin/plugin.json" >&2; exit 1; }
-FROM="${MEMENTO_FROM:-git+https://github.com/ryzhakar/memento@v${VERSION}}"
-if [ -d "$FROM" ]; then
-  exec uvx --from "$FROM" --with-editable "$FROM" memento "$@"
+HOME_OF_VERSION="${XDG_CACHE_HOME:-$HOME/.cache}/memento/$VERSION"
+TOOL="$HOME_OF_VERSION/bin/memento"
+# Both are links: -x also fails when the Python that the copy was made with is gone.
+if ! [ -x "$TOOL" ] || ! [ -x "$HOME_OF_VERSION/tools/memento/bin/python" ]; then
+  UV_TOOL_DIR="$HOME_OF_VERSION/tools" UV_TOOL_BIN_DIR="$HOME_OF_VERSION/bin" \
+    uv tool install --quiet "memento @ git+https://github.com/ryzhakar/memento@v${VERSION}" >&2 ||
+    { echo "memento launcher: memento $VERSION is not installed yet and could not be fetched from GitHub; until it can, follow the steps each skill describes instead" >&2; exit 1; }
 fi
-exec uvx --from "$FROM" memento "$@"
+exec "$TOOL" "$@"
