@@ -21,7 +21,7 @@ Two skills are specified and unwritten. `decisions.md`, 2026-09-17, holds both.
 
 `/setup` explains the system to an owner new to both the concept and the implementation and sets up the configuration, sourcing from the owner what only an owner decides and settling the rest. It is the one skill that may read `ONTOLOGY.md`, and it must, which makes the ontology a shipped runtime dependency with a single reader rather than a maintainer document travelling with the plugin.
 
-`memento:init` points at `pat-down` and `span-closure` and instructs the reader to follow every skill reference to maximum depth. It carries no procedure of its own.
+`memento:init` names the five skills a start reads (`pat-down`, `schema-resolution`, `authority-check`, `event-capture`, `record-writing`) and, for each of the other six, the moment at which it is read. Until 2026-12-28 it had the reader follow every reference to the end; three starts counted by a member then read some 10,200 words before their first act.
 
 The plan's wave 4 has not run: plugin-validator over the whole plugin, resolution of every named path, the prose-carriage audit over the full slice set. `memento/README.md` is current for the shipped skills.
 

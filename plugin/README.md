@@ -28,7 +28,7 @@ Write a trace — a dated note of one event, an event being a happening of a kin
 
 ### [init](skills/init/SKILL.md)
 
-Read the two skills this system is entered by, follow every skill either one names to the end of the chain, and run the waking check. The start of a conversation, a project's governing file directing that a stretch of work opens here, "memento:init", "init", "start here", "orient", "load memento".
+Read the five skills a start needs, learn the moment at which each of the others is due, and run the waking check. The start of a conversation, a project's governing file directing that a stretch of work opens here, "memento:init", "init", "start here", "orient", "load memento".
 
 
 ---
