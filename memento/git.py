@@ -6,15 +6,18 @@ from pathlib import Path
 
 type GitRunner = Callable[..., subprocess.CompletedProcess[bytes]]
 
+# Without this git prints a path beyond ASCII quoted and in octal, and no such name matches a record or a file.
+GIT = ("git", "-c", "core.quotePath=false")
+
 
 def git_exit_status(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     """Run one git command against root, leaving its exit status to the caller."""
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
+    return subprocess.run([*GIT, "-C", str(root), *args], capture_output=True, check=False)
 
 
 def git_output(root: Path, *args: str) -> str:
     """The standard output of one git command against root, raising when git fails."""
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
+    return subprocess.run([*GIT, "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
 
 
 def tracked_files(root: Path) -> list[str]:

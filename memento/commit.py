@@ -108,7 +108,7 @@ def refuse_unfoldable_head(root: Path, records: list[str]) -> None:
     """Refuse a fold unless HEAD is on no remote branch and changed only the named paths."""
     if git_output(root, "branch", "-r", "--contains", "HEAD").strip():
         raise Refusal("HEAD is on a remote branch; a fold rewrites only a commit not yet pushed")
-    head_paths = set(git_output(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "HEAD").split())
+    head_paths = set(git_output(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "HEAD").splitlines())
     outside = sorted(head_paths - set(records))
     if outside:
         raise Refusal(f"HEAD also changed {', '.join(outside)}, which the fold does not name; commit these paths on their own")

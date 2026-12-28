@@ -970,3 +970,10 @@ def test_a_living_record_verb_lands_in_a_linked_worktree(record_tree: Path, tmp_
     assert result.exit_code == 0, result.stderr
     assert "slices its input in pieces." in (worktree / "docs/capabilities.md").read_text(encoding="utf-8")
     assert "slices its input in pieces." not in (record_tree / "docs/capabilities.md").read_text(encoding="utf-8")
+
+
+def test_a_record_named_beyond_ascii_is_checked_like_any_other(record_tree: Path) -> None:
+    (record_tree / "docs/ґанок.md").write_text("# Ґанок\n", encoding="utf-8")
+    assert "WARN  docs/ґанок.md  untracked" in run_memento(record_tree, "check").output
+    commit_all(record_tree)
+    assert "FAIL  docs/ґанок.md  not a record the map lists" in run_memento(record_tree, "check").output
