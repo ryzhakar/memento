@@ -55,7 +55,7 @@ PATDOWN_HELP = (
     "'<date>[-<suffix>]' shape or naming no events file."
 )
 PATDOWN_SPAN_HELP = (
-    "The span whose baseline and events to report: '<date>' or '<date>-<suffix>'. Omitted, the span MEMENTO_SPAN names, else the one a "
+    "The span whose baseline and events to report: '<date>', '<date>-<suffix>', or a suffix alone for its newest span. Omitted, the span MEMENTO_SPAN names, else the one a "
     ".memento-span file names, else the newest close and every open span."
 )
 
@@ -188,5 +188,5 @@ def patdown_report(environment: Environment, named: Span | None = None) -> str:
 def patdown(ctx: typer.Context, span: str | None = typer.Option(None, "--span", envvar=SPAN_VARIABLE, callback=span_or_file, help=PATDOWN_SPAN_HELP)) -> None:
     """Print the pat-down of the records."""
     with refusals_reported():
-        report = patdown_report(ctx.obj, named_span(span))
+        report = patdown_report(ctx.obj, named_span(span, ctx.obj.store.root))
     typer.echo(report, nl=False)

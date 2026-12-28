@@ -97,7 +97,7 @@ class Store:
 def refuse_worktree(root: Path) -> None:
     """Refuse a write to the main span's journal anywhere but the repository's own checkout."""
     if is_worktree(root):
-        raise Refusal(f"records are written in the root checkout only; this is worktree {root}")
+        raise Refusal(f"the main span is written in the root checkout only, and this is worktree {root}; keep a span of your own here: memento events open --suffix <name>")
 
 
 @contextmanager

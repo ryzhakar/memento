@@ -33,6 +33,8 @@ Count every write to the charter or to the records as a change to the principal;
 
 Assume one principal for one project; never assume a second without the word of the person who decides on everything here.
 
+Keep a journal of your own where that word gives the project a second principal, its files told from the others' by a suffix, over the one charter and the one schema you share; never resume, write in, or close a span under another's suffix.
+
 Expect an earlier run to have halted in the middle of a span — one unbroken thread of work; never assume a run and a span end together.
 
 Resume a span where its last entry leaves it; never begin one afresh where entries stand.

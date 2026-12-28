@@ -106,7 +106,7 @@ def test_a_span_event_neither_opening_nor_closing_leaves_the_span_open(record_tr
 def test_an_event_in_a_linked_worktree_is_refused(record_tree: Path, tmp_path: Path) -> None:
     worktree = tmp_path / "linked"
     git(record_tree, "worktree", "add", "-q", "--detach", str(worktree))
-    message = f"records are written in the root checkout only; this is worktree {worktree}"
+    message = f"the main span is written in the root checkout only, and this is worktree {worktree}; keep a span of your own here: memento events open --suffix <name>"
     assert_refused(worktree, message, "self", "decision", "x")
 
 

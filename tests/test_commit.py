@@ -120,7 +120,7 @@ def test_a_non_journal_record_commits_from_a_linked_worktree_on_named_paths(comm
 def test_a_journal_file_still_refuses_to_commit_from_a_linked_worktree_without_a_suffixed_span(committing_tree: Path, tmp_path: Path) -> None:
     worktree = tmp_path / "linked"
     git(committing_tree, "worktree", "add", "-q", "--detach", str(worktree))
-    message = f"records are written in the root checkout only; this is worktree {worktree}"
+    message = f"the main span is written in the root checkout only, and this is worktree {worktree}; keep a span of your own here: memento events open --suffix <name>"
     assert_commit_refused(worktree, message, "subject", OPEN_EVENTS_FILE)
 
 
@@ -180,8 +180,14 @@ def test_a_suffixed_span_commits_only_the_files_it_names_from_a_linked_worktree(
     assert git(side_worktree, "status", "--porcelain", "--untracked-files=all").splitlines() == [f"?? {path}" for path in sorted(left)]
 
 
+def test_a_journal_file_names_its_own_suffixed_span_in_a_linked_worktree(side_worktree: Path) -> None:
+    result = run_memento(side_worktree, "commit", "record the side span", *SIDE_FILES)
+    assert result.exit_code == 0, result.stderr
+    assert git(side_worktree, "show", "--name-only", "--format=", "HEAD").splitlines() == sorted(SIDE_FILES)
+
+
 def test_the_unsuffixed_span_still_refuses_in_a_linked_worktree(side_worktree: Path) -> None:
-    message = f"records are written in the root checkout only; this is worktree {side_worktree}"
+    message = f"the main span is written in the root checkout only, and this is worktree {side_worktree}; keep a span of your own here: memento events open --suffix <name>"
     assert_commit_refused(side_worktree, message, "--span", MAIN_SPAN, "subject", OPEN_EVENTS_FILE)
 
 
@@ -245,8 +251,8 @@ def test_a_named_span_commits_its_own_files_in_the_root_checkout(committing_tree
 
 def test_the_span_variable_neither_confines_a_root_commit_nor_frees_a_worktree_commit(committing_tree: Path, side_worktree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MEMENTO_SPAN", SIDE_SPAN)
-    message = f"records are written in the root checkout only; this is worktree {side_worktree}"
-    assert_commit_refused(side_worktree, message, "subject", SIDE_FILES[0])
+    message = f"the main span is written in the root checkout only, and this is worktree {side_worktree}; keep a span of your own here: memento events open --suffix <name>"
+    assert_commit_refused(side_worktree, message, "subject", OPEN_EVENTS_FILE)
     replace_once(committing_tree, CAPABILITIES, "slices its input.", "slices its input in pieces.")
     assert run_memento(committing_tree, "commit", "record the capabilities", CAPABILITIES).exit_code == 0
 
@@ -255,7 +261,7 @@ def test_the_commit_help_names_the_span_option_and_the_worktree_it_opens(record_
     result = run_memento(record_tree, "commit", "--help")
     text = " ".join(result.stdout.replace("│", " ").split())
     assert result.exit_code == 0
-    for phrase in ("--span", "a linked worktree included", "a journal file in a worktree without --span naming a suffixed span", "a journal file of another span", "does not read MEMENTO_SPAN"):
+    for phrase in ("--span", "a linked worktree included", "in a linked worktree, a journal file of the main span, or of several spans", "a journal file of another span", "does not read MEMENTO_SPAN"):
         assert phrase in text
 
 

@@ -11,7 +11,7 @@ from memento import Environment, Refusal, announce, construct, quiet_option, ref
 from memento.findings import FAIL, Corpus, Finding, normalized, run_checks
 from memento.git import git_exit_status, git_output, tracks
 from memento.journal_shapes import visible_single_line
-from memento.journal_spans import Span, named_span, span_files, span_or_file
+from memento.journal_spans import Span, named_span, span_files, span_of, span_or_file
 from memento.project import Project, project_of
 from memento.schema import SPAN_KINDS, Schema, agreeing_schema, kind_for, load_corpus
 from memento.store import record_lock, refuse_worktree
@@ -20,13 +20,13 @@ KINDS_NO_VERB_WRITES = ("label_audit", "label_defects", "report")
 OUTSIDE_MEMENTO_KIND = "scratch"
 COMMIT_HELP = (
     "Commit record paths: run every record check, then 'git add' and 'git commit' the named paths alone in the "
-    "checkout the command runs in, a linked worktree included (its journal files only with --span naming a suffixed span), with the one-line message "
+    "checkout the command runs in, a linked worktree included (there, journal files of one suffixed span only), with the one-line message "
     "'<commit_type>: <subject>' and no body, the type and the subject's word cap read from the schema's project "
     "block. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
     "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a path no record kind covers, a scratch path or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
-    "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; a journal file in a worktree without --span naming a "
-    "suffixed span; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
+    "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; in a linked worktree, a journal file of the main span, or of several "
+    "spans; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
     "changed a path the fold does not name; a commit git rejects, after which the named paths are unstaged."
 )
 COMMIT_FOLD_HELP = (
@@ -34,8 +34,8 @@ COMMIT_FOLD_HELP = (
     "a remote branch as last fetched, or when HEAD changed a path the fold does not name."
 )
 COMMIT_SPAN_HELP = (
-    "The span whose journal files this commit may hold, '<date>' or '<date>-<suffix>'; records other than the journal pass beside them. "
-    "A suffixed span may commit its journal from a linked worktree, in that worktree. Omitted, the span a .memento-span file names; unlike the journal verbs, commit does not read MEMENTO_SPAN."
+    "The span whose journal files this commit may hold, '<date>', '<date>-<suffix>', or a suffix alone for its newest span; records other than the journal pass beside them. "
+    "A suffixed span may commit its journal from a linked worktree, in that worktree. Omitted, the span a .memento-span file names, else the one the named journal files belong to; unlike the journal verbs, commit does not read MEMENTO_SPAN."
 )
 
 
@@ -57,8 +57,15 @@ def refuse_long_subject(subject: str, project: Project) -> None:
         raise Refusal(f"subject runs {words} words, over {project.commit_subject_words}")
 
 
+def span_of_records(schema: Schema, records: list[str]) -> Span | None:
+    """The one span the journal files among these paths belong to by their names, or None when there is none or several."""
+    kinds = [(kind_for(schema, path), path) for path in records]
+    spans = {span_of(schema, kind, path) for kind, path in kinds if kind in SPAN_KINDS}
+    return spans.pop() if len(spans) == 1 else None
+
+
 def refuse_main_journal_in_worktree(root: Path, schema: Schema, span: Span | None, records: list[str]) -> None:
-    """Refuse, in a linked worktree, a journal file unless the commit names a suffixed span; every other record may be committed there."""
+    """Refuse, in a linked worktree, a journal file unless the commit is of one suffixed span; every other record may be committed there."""
     if span is not None and span.suffix is not None:
         return
     if any(kind_for(schema, path) in SPAN_KINDS for path in records) or (span is not None and span.suffix is None):
@@ -132,6 +139,7 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
     project = project_of(schema)
     refuse_long_subject(subject, project)
     records = [normalized(path) for path in paths]
+    span = span or span_of_records(schema, records)
     refuse_main_journal_in_worktree(root, schema, span, records)
     refuse_paths_outside_span(schema, span, records)
     with record_lock(root):
@@ -162,7 +170,7 @@ def commit(
 ) -> None:
     """Commit the named record paths after a green check."""
     with refusals_reported():
-        sha, message, records, elsewhere = commit_records(ctx.obj, subject, paths, named_span(span), fold)
+        sha, message, records, elsewhere = commit_records(ctx.obj, subject, paths, named_span(span, ctx.obj.store.root), fold)
     announce("\n".join([f"{sha} {message}", *records]), quiet)
     if elsewhere:
         typer.echo(f"committed, though other records hold {told(elsewhere)}", err=True)

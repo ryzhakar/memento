@@ -19,7 +19,7 @@ from memento.journal_shapes import (
     entry_text,
     event_fields_of_kind,
 )
-from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, EVENTS_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, events_home
+from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, EVENTS_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, events_home
 
 
 NO_OPEN_SPAN = "no span is open; 'memento events open <what>'"
@@ -92,9 +92,25 @@ def span_or_file(text: str | None) -> str | None:
     return text if text is not None else span_file_text(Path.cwd())
 
 
-def named_span(text: str | None) -> Span | None:
-    """The span a `--span` argument names, or None when it was omitted."""
-    return None if text is None else parse_span(text)
+def suffix_alone(text: str | None) -> str | None:
+    """The suffix a span argument or file holds without a day, or None when it holds anything else, a digit at its start included, which begins a day."""
+    return text if text is not None and re.fullmatch(SUFFIX, text) and not text[0].isdigit() else None
+
+
+def suffix_or_file(suffix: str | None) -> str | None:
+    """The suffix a `--suffix` option holds, else the one the `.memento-span` file holds without a day, else None."""
+    return suffix if suffix is not None else suffix_alone(span_file_text(Path.cwd()))
+
+
+def named_span(text: str | None, root: Path) -> Span | None:
+    """The span a `--span` argument names, a suffix alone naming the newest span that has it, or None when it was omitted."""
+    suffix = suffix_alone(text)
+    if text is None or suffix is None:
+        return None if text is None else parse_span(text)
+    newest = newest_per_lineage(root, agreeing_schema(root)).get(suffix)
+    if newest is None:
+        raise Refusal(f"no span has the suffix '{suffix}'; 'memento events open --suffix {suffix} <what>'")
+    return newest
 
 
 def span_pattern(home: str) -> re.Pattern[str]:

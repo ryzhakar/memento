@@ -46,6 +46,7 @@ from memento.journal_spans import (
     lineage_head,
     named_span,
     span_or_file,
+    suffix_or_file,
     newest_close_block,
     open_since,
     open_span_events,
@@ -80,9 +81,9 @@ FAILURES_TITLE = "# {day} — failures\n"
 AFTER_CLOSE_HEADING = "## After the {time} close\n"
 EVENT_KIND_SHAPE = re.compile(r"[a-z][a-z-]*")
 SPAN_VARIABLE = "MEMENTO_SPAN"
-SPAN_HELP = "The span to act on: '<date>' or '<date>-<suffix>'. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else the only open span; required while several are open."
+SPAN_HELP = "The span to act on: '<date>', '<date>-<suffix>', or a suffix alone for its newest span. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else the only open span; required while several are open."
 BASELINE_SPAN_HELP = (
-    "Read only this span's session record: '<date>' or '<date>-<suffix>'. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else every session record; "
+    "Read only this span's session record: '<date>', '<date>-<suffix>', or a suffix alone for its newest span. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else every session record; "
     "required while several spans are open."
 )
 
@@ -263,7 +264,7 @@ def add(
     """Append one event line, or one per stdin line, to a span's events file."""
     with refusals_reported():
         requests = requested_events(actor, kind, what, stdin, typer.get_text_stream("stdin").read)
-        events_file, lines = record_events(ctx.obj, requests, named_span(span))
+        events_file, lines = record_events(ctx.obj, requests, named_span(span, ctx.obj.store.root))
     announce(NEWLINE.join(f"{events_file}: {line}" for line in lines), quiet)
 
 
@@ -305,7 +306,7 @@ def open_span(environment: Environment, what: str, suffix: str | None) -> tuple[
 def open_(
     ctx: typer.Context,
     what: list[str] = typer.Argument(..., help="What the span opens on; several words are joined by single spaces."),
-    suffix: str | None = typer.Option(None, "--suffix", help="Open a parallel span named by this suffix, beside the main one."),
+    suffix: str | None = typer.Option(None, "--suffix", callback=suffix_or_file, help="Open a parallel span named by this suffix, beside the main one. Omitted, the suffix that a .memento-span file holds without a day."),
     quiet: bool = quiet_option(),
 ) -> None:
     """Open a span in today's events file."""
@@ -329,7 +330,7 @@ def tail(ctx: typer.Context, span: str | None = span_option()) -> None:
     environment: Environment = ctx.obj
     root = environment.store.root
     with refusals_reported():
-        found = read_span_events(root, agreeing_schema(root), named_span(span))
+        found = read_span_events(root, agreeing_schema(root), named_span(span, ctx.obj.store.root))
     typer.echo(events_tail(found.text) if found else "", nl=False)
 
 
@@ -383,7 +384,7 @@ def add_paragraph(
 ) -> None:
     """Append paragraphs to a span's session record."""
     with refusals_reported():
-        session, added = add_paragraphs(ctx.obj, paragraphs, named_span(span))
+        session, added = add_paragraphs(ctx.obj, paragraphs, named_span(span, ctx.obj.store.root))
     announce(NEWLINE.join(written_lines(session, added)), quiet)
 
 
@@ -447,7 +448,7 @@ def close(
 ) -> None:
     """Close a span with its close block and close line."""
     with refusals_reported():
-        written = close_span(ctx.obj, state, open, next, named_span(span))
+        written = close_span(ctx.obj, state, open, next, named_span(span, ctx.obj.store.root))
     announce(NEWLINE.join(line for path, text in written for line in written_lines(path, text)), quiet)
 
 
@@ -468,7 +469,7 @@ def baseline(ctx: typer.Context, span: str | None = span_option(BASELINE_SPAN_HE
     root = environment.store.root
     with refusals_reported():
         schema = agreeing_schema(root)
-        named = named_span(span)
+        named = named_span(span, ctx.obj.store.root)
         if named is not None:
             span_events(root, schema, named)
         opened = open_spans(root, schema)
@@ -530,5 +531,5 @@ def add_failure_entry(
 ) -> None:
     """Append a failure entry and its events line."""
     with refusals_reported():
-        written = add_failure(ctx.obj, title, paragraphs, named_span(span))
+        written = add_failure(ctx.obj, title, paragraphs, named_span(span, ctx.obj.store.root))
     announce(NEWLINE.join(line for path, text in written for line in written_lines(path, text)), quiet)

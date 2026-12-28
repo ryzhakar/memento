@@ -21,7 +21,7 @@ NEXT_MORNING = datetime.fromisoformat("2026-10-02T08:00:12+02:00")
 EVENING = datetime.fromisoformat("2026-10-01T19:00:00+02:00")
 SEVERAL_OPEN = "several spans are open: 2026-10-01, 2026-10-01-side; name one with --span <date>[-<suffix>]"
 SPAN_SHAPE = "is not YYYY-MM-DD or YYYY-MM-DD-<suffix>, the suffix lowercase letters and digits joined by single hyphens"
-ROOT_ONLY = "records are written in the root checkout only; this is worktree {worktree}"
+ROOT_ONLY = "the main span is written in the root checkout only, and this is worktree {worktree}; keep a span of your own here: memento events open --suffix <name>"
 JOURNAL_VERBS = {
     "events add": ("events", "add", "self", "decision", "x"),
     "events tail": ("events", "tail"),
@@ -130,7 +130,7 @@ def test_a_write_to_a_closed_span_is_refused_and_its_tail_is_still_read(record_t
     assert (result.exit_code, result.stdout) == (0, "2026-09-30T18:00 | self | span-event | close; HEAD abc1234 (clean); next: rest\n")
 
 
-@pytest.mark.parametrize("span", ["foo", "2026-10-01-Side", "2026-10-01-", "10-01", "2026-10-01 side"])
+@pytest.mark.parametrize("span", ["Foo", "2026-10-01-Side", "2026-10-01-", "10-01", "2026-10-01 side"])
 def test_a_span_off_the_grammar_is_refused(record_tree: Path, span: str) -> None:
     assert_refused_landing_nothing(record_tree, f"span '{span}' {SPAN_SHAPE}", "events", "add", "--span", span, "self", "decision", "x", now=FIXED_NOW)
 
@@ -467,7 +467,7 @@ def test_an_explicit_span_wins_over_the_environment(record_tree: Path, monkeypat
     [
         ("2026-09-30", "span 2026-09-30 is closed"),
         ("2026-10-01-nope", "span 2026-10-01-nope has no events file"),
-        ("foo", f"span 'foo' {SPAN_SHAPE}"),
+        ("Foo", f"span 'Foo' {SPAN_SHAPE}"),
     ],
 )
 def test_a_span_the_environment_names_that_is_not_open_is_refused_as_the_option_would(
