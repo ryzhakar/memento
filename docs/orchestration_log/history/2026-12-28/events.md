@@ -247,3 +247,5 @@
 2026-12-29T00:39 | person:ryzhakar | decision | answered the question on where an agent's notes on a job live, which had stood in this window for two hours: "so all of a sudden you decided its okay to block everything with a question???"
 2026-12-29T00:39 | self:claude-opus-5-6 | decision | the question is withdrawn and not asked again; the notes on a job live in the agent's store, a folder for each project, handed over with the job; written into docs/specs/private-stores.md, nothing built (alt: a private folder beside the project)
 2026-12-29T00:39 | self | failure | A question held this session for two hours
+2026-12-29T00:39 | self:claude-opus-5-6 | discovery | the failure entry of 00:39 says seventeen messages waited; counted now, it was fourteen, two of them hazards
+2026-12-29T00:39 | self:claude-opus-5-6 | discovery | memento failure add writes each label itself and took paragraphs that already opened with theirs, so that entry carries them twice; to mend: refuse or strip a label given twice
