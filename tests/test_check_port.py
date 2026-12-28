@@ -245,7 +245,7 @@ def test_a_ground_stands_on_a_dated_ruling_however_it_names_the_person(record_tr
 
 def test_a_ground_with_a_date_and_nobodys_word_fails(record_tree: Path) -> None:
     replace_once(record_tree, "docs/conventions.md", "ground  owner ruling 2026-08-04", "ground  it seemed right, 2026-08-04")
-    assert "or dated ruling of a person: 'it seemed right, 2026-08-04'" in run_memento(record_tree, "check").stdout
+    assert "or dated ruling of a person, such as 'person:<handle>, YYYY-MM-DD': 'it seemed right, 2026-08-04'" in run_memento(record_tree, "check").stdout
 
 
 def test_the_quoted_words_of_a_person_in_a_ground_are_no_path(record_tree: Path) -> None:

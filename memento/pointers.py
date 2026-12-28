@@ -97,7 +97,7 @@ def ground_findings(corpus: Corpus, where: str, ground: str) -> Iterator[Finding
     has_ruling = bool(re.search(DATE, ground)) and RULING_WORD.search(ground) is not None
     has_commit = any(commit_exists(corpus, sha) for sha in SHA.findall(ground))
     if not (any(path_is_committed(corpus, token) for token in paths) or headings or has_ruling or has_commit):
-        yield fail(where, f"ground names no committed path, SHA, record heading or dated ruling of a person: {ground.strip()!r}")
+        yield fail(where, f"ground names no committed path, SHA, record heading or dated ruling of a person, such as 'person:<handle>, YYYY-MM-DD': {ground.strip()!r}")
 
 
 def record_headings(corpus: Corpus, path: str) -> list[str]:

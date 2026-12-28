@@ -632,7 +632,7 @@ def spec_archive(environment: Environment, name: str) -> tuple[str, str]:
         "a missing or non-text id or heading; a label the schema's labels do not name; a label its required_labels name "
         "is missing; a label value that is not text; a label value that is empty, blank or carries a line "
         "break; the id is not lowercase words joined by hyphens; the heading is not one of the schema's; a label named ground, "
-        "when the schema declares one, naming no committed path, SHA, record heading or dated ruling of a person; the id already exists; labels "
+        "when the schema declares one, naming no committed path, SHA, record heading or dated ruling of a person ('person:<handle>, YYYY-MM-DD'); the id already exists; labels "
         "that cannot shape a rule; any other candidate FAIL."
     ),
 )
@@ -674,7 +674,7 @@ def directive_replace_command(
         "under its heading. Reads .claude/memento.yaml and the directive record. Prints '<directive home>: <id>'. "
         "Refuses: a label that is not a rule label (naming the labels); the id does not exist; a rule whose lines "
         "do not parse; a value that is empty, blank or carries a line break; a ground naming no committed path, SHA, "
-        "record heading or dated ruling of a person; any other candidate FAIL."
+        "record heading or dated ruling of a person ('person:<handle>, YYYY-MM-DD'); any other candidate FAIL."
     ),
 )
 def directive_set_command(
