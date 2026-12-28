@@ -298,6 +298,10 @@ CLOSED_SESSION = f"{HISTORY}/2026-09-30/session.md"
 CLOSED_FAILURES = f"{HISTORY}/2026-09-30/failures.md"
 CLOSE_LAYOUT = "a close block is its header, one blank line, then its fields with no blank line among them"
 FAILURE_LAYOUT = "a failure entry is its title, then a blank line before each one-line paragraph"
+CORRECTION_WAY = (
+    "; where a person ruled it, list it under project.journal_corrections in .claude/memento.yaml: "
+    "commit <full sha>, ruling <events path> <minute of their decision line>"
+)
 
 
 def check_findings(root: Path) -> list[str]:
@@ -396,7 +400,7 @@ def test_a_commit_removing_a_written_journal_line_after_the_recipes_landed_fails
     replace_once(record_tree, CLOSED_DAY_EVENTS, "2026-09-30T09:05 | owner | decision | the fixture is decided\n", "")
     sha = commit_tree(record_tree, "drop a line")
     assert check_findings(record_tree) == [
-        f"FAIL  {CLOSED_DAY_EVENTS}  commit {sha[:8]} removes a written line: '2026-09-30T09:05 | owner | decision | the fixture is decided'"
+        f"FAIL  {CLOSED_DAY_EVENTS}  commit {sha[:8]} removes a written line: '2026-09-30T09:05 | owner | decision | the fixture is decided'{CORRECTION_WAY}"
     ]
 
 
@@ -605,7 +609,7 @@ def test_the_file_the_project_block_names_starts_the_append_only_history(record_
     replace_once(record_tree, CLOSED_DAY_EVENTS, "2026-09-30T09:05 | owner | decision | the fixture is decided\n", "")
     sha = commit_tree(record_tree, "drop a line")
     assert check_findings(record_tree) == [
-        f"FAIL  {CLOSED_DAY_EVENTS}  commit {sha[:8]} removes a written line: '2026-09-30T09:05 | owner | decision | the fixture is decided'"
+        f"FAIL  {CLOSED_DAY_EVENTS}  commit {sha[:8]} removes a written line: '2026-09-30T09:05 | owner | decision | the fixture is decided'{CORRECTION_WAY}"
     ]
 
 

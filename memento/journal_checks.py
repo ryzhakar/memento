@@ -43,6 +43,10 @@ from memento.schema import DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCHEMA_HOME, 
 
 SHORT_SHA_WIDTH = 8
 DECISION_EVENT = "decision"
+CORRECTION_WAY = (
+    f"; where a person ruled it, list it under project.journal_corrections in {SCHEMA_HOME}: "
+    "commit <full sha>, ruling <events path> <minute of their decision line>"
+)
 SPAN_FILE_PATTERNS = ((EVENTS_KIND, "events*.md"), (DIGEST_KIND, "session*.md"), (FAILURE_KIND, "failures*.md"))
 
 
@@ -168,7 +172,7 @@ def removed_line_findings(corpus: Corpus, start: HistoryStart) -> Iterator[Findi
     corrected = {correction.commit for correction in project_of(corpus.schema).journal_corrections}
     for removed in lines_removed_since(corpus.root, corpus.schema, start):
         if removed.sha not in corrected:
-            yield fail(removed.path, f"commit {removed.sha[:SHORT_SHA_WIDTH]} removes a written line: {removed.line[:QUOTED_LINE_WIDTH]!r}")
+            yield fail(removed.path, f"commit {removed.sha[:SHORT_SHA_WIDTH]} removes a written line: {removed.line[:QUOTED_LINE_WIDTH]!r}{CORRECTION_WAY}")
 
 
 def alternation_findings(corpus: Corpus, start: HistoryStart) -> Iterator[Finding]:

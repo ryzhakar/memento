@@ -7,7 +7,7 @@ import yaml
 
 from memento.journal_checks import holds_ruling_at
 from tests.conftest import HISTORY, SCHEMA_PATH, commit_tree, git, replace_once, run_memento
-from tests.test_journal import append_line, check_findings, commit_recipes_at
+from tests.test_journal import CORRECTION_WAY, append_line, check_findings, commit_recipes_at
 
 OPEN_EVENTS = f"{HISTORY}/2026-10-01/events.md"
 SESSION = f"{HISTORY}/2026-09-30/session.md"
@@ -59,7 +59,7 @@ def list_corrections(root: Path, *corrections: dict[str, str]) -> None:
 
 def removal_finding(sha: str, stamp: str) -> str:
     """The finding the history check prints for a commit that edited the commitment line at the minute away."""
-    return f"FAIL  {OPEN_EVENTS}  commit {sha[:8]} removes a written line: '{stamp} | self | commitment | {CORRECTED_WHATS[stamp]}'"
+    return f"FAIL  {OPEN_EVENTS}  commit {sha[:8]} removes a written line: '{stamp} | self | commitment | {CORRECTED_WHATS[stamp]}'{CORRECTION_WAY}"
 
 
 def test_a_commit_editing_a_written_line_in_place_fails_when_no_correction_lists_it(corrigible_tree: Path) -> None:
