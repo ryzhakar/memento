@@ -8,7 +8,7 @@ memento_command := "uvx --from " + repo + " --with-editable " + repo + " memento
 check *args:
     @cd "{{repo}}" && {{memento_command}} check "$@"
 
-# Commit records after the check is green.
+# Commit records once the check lets them: journal files named alone wait for no other record.
 [positional-arguments]
 commit *args:
     @cd "{{repo}}" && {{memento_command}} commit "$@"

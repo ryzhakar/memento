@@ -8,7 +8,7 @@ import typer
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
-from memento.findings import FAIL, Corpus, normalized, run_checks
+from memento.findings import FAIL, Corpus, Finding, normalized, run_checks
 from memento.git import git_exit_status, git_output, tracks
 from memento.journal_shapes import visible_single_line
 from memento.journal_spans import Span, named_span, span_files, span_or_file
@@ -25,7 +25,7 @@ COMMIT_HELP = (
     "block. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
     "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a path no record kind covers, a scratch path or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
-    "more than one line; any FAIL finding, the named paths counted as committed; a journal file in a worktree without --span naming a "
+    "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; a journal file in a worktree without --span naming a "
     "suffixed span; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
     "changed a path the fold does not name; a commit git rejects, after which the named paths are unstaged."
 )
@@ -96,12 +96,22 @@ def as_committed(corpus: Corpus, records: list[str]) -> Corpus:
     return replace(corpus, tracked=sorted((set(corpus.tracked) - set(records)) | present))
 
 
-def refuse_failing_records(environment: Environment, records: list[str]) -> None:
-    """Refuse while any record check fails, the named paths counted as committed."""
+def told(failures: list[Finding]) -> str:
+    """How many failures there are, the first of them, and what lists the rest."""
+    return f"{len(failures)} {FAIL}, first {failures[0].where}: {failures[0].message}; 'memento check' lists them"
+
+
+def refuse_failing_records(environment: Environment, schema: Schema, records: list[str]) -> list[Finding]:
+    """Refuse while any record check fails, the named paths counted as committed; journal files named alone wait for no other file, so the failures elsewhere are returned."""
     findings = run_checks(as_committed(load_corpus(environment.store.root), records), environment.checks)
-    failures = sum(finding.level == FAIL for finding in findings)
-    if failures:
-        raise Refusal(f"the records hold {failures} {FAIL}; 'memento check' lists them")
+    failures = [finding for finding in findings if finding.level == FAIL]
+    elsewhere = []
+    if all(kind_for(schema, path) in SPAN_KINDS for path in records):
+        elsewhere = [finding for finding in failures if finding.where.partition(":")[0] not in records]
+    own = [finding for finding in failures if finding not in elsewhere]
+    if own:
+        raise Refusal(f"the records hold {told(own)}")
+    return elsewhere
 
 
 def refuse_unfoldable_head(root: Path, records: list[str]) -> None:
@@ -114,8 +124,8 @@ def refuse_unfoldable_head(root: Path, records: list[str]) -> None:
         raise Refusal(f"HEAD also changed {', '.join(outside)}, which the fold does not name; commit these paths on their own")
 
 
-def commit_records(environment: Environment, subject: str, paths: list[str], span: Span | None, fold: bool = False) -> tuple[str, str, list[str]]:
-    """Commit the named record paths alone under '<commit_type>: <subject>' once every check passes, returning the commit's short sha, its message and the paths; a named span keeps out another span's journal files."""
+def commit_records(environment: Environment, subject: str, paths: list[str], span: Span | None, fold: bool = False) -> tuple[str, str, list[str], list[Finding]]:
+    """Commit the named record paths alone under '<commit_type>: <subject>' once the check lets them, returning the commit's short sha, its message, the paths and the failures of other records; a named span keeps out another span's journal files."""
     root = environment.store.root
     message = construct(CommitMessage, subject=subject)
     schema = agreeing_schema(root)
@@ -128,7 +138,7 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
         for path in records:
             refuse_unwritten_path(schema, path)
             refuse_unchanged_path(root, path)
-        refuse_failing_records(environment, records)
+        elsewhere = refuse_failing_records(environment, schema, records)
         if fold:
             refuse_unfoldable_head(root, records)
         unstaged = [path for path in records if (root / path).exists() or tracks(root, path)]
@@ -139,7 +149,7 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
         if committed.returncode != 0:
             git_output(root, "reset", "-q", "--", *records)
             raise Refusal(f"git did not commit, so the records are unstaged: {committed.stderr.decode(errors='replace').strip()}")
-    return git_output(root, "rev-parse", "--short", "HEAD").strip(), message.render(project), records
+    return git_output(root, "rev-parse", "--short", "HEAD").strip(), message.render(project), records, elsewhere
 
 
 def commit(
@@ -152,5 +162,7 @@ def commit(
 ) -> None:
     """Commit the named record paths after a green check."""
     with refusals_reported():
-        sha, message, records = commit_records(ctx.obj, subject, paths, named_span(span), fold)
+        sha, message, records, elsewhere = commit_records(ctx.obj, subject, paths, named_span(span), fold)
     announce("\n".join([f"{sha} {message}", *records]), quiet)
+    if elsewhere:
+        typer.echo(f"committed, though other records hold {told(elsewhere)}", err=True)

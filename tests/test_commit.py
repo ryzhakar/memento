@@ -74,9 +74,38 @@ def test_a_subject_of_two_lines_is_refused(committing_tree: Path) -> None:
     assert_commit_refused(committing_tree, "subject is one line; it carries a line break", "one\ntwo", OPEN_EVENTS_FILE)
 
 
-def test_records_holding_a_failing_finding_are_refused(committing_tree: Path) -> None:
+def failure_told(root: Path) -> str:
+    """The one failure the tree holds, as commit tells it."""
+    [line] = [line for line in run_memento(root, "check").stdout.splitlines() if line.startswith("FAIL")]
+    where, message = line.removeprefix("FAIL").strip().split("  ", 1)
+    return f"1 FAIL, first {where}: {message.strip()}; 'memento check' lists them"
+
+
+def test_a_failure_in_any_record_refuses_a_commit_of_a_living_record(committing_tree: Path) -> None:
     replace_once(committing_tree, "docs/results.md", "2026-10-01", "October")
-    assert_commit_refused(committing_tree, "the records hold 1 FAIL; 'memento check' lists them", "subject", OPEN_EVENTS_FILE)
+    replace_once(committing_tree, CAPABILITIES, "slices its input.", "slices its input in pieces.")
+    assert_commit_refused(committing_tree, f"the records hold {failure_told(committing_tree)}", "subject", OPEN_EVENTS_FILE, CAPABILITIES)
+
+
+def test_a_journal_commits_beside_a_failure_that_is_not_its_own_and_tells_it(committing_tree: Path) -> None:
+    replace_once(committing_tree, "docs/results.md", "2026-10-01", "October")
+    result = run_memento(committing_tree, "commit", "--quiet", "record the decision", OPEN_EVENTS_FILE)
+    assert (result.exit_code, result.stdout) == (0, "")
+    assert result.stderr == f"committed, though other records hold {failure_told(committing_tree)}\n"
+    assert git(committing_tree, "show", "--name-only", "--format=", "HEAD") == f"{OPEN_EVENTS_FILE}\n"
+
+
+def test_a_journal_commits_beside_a_tracked_file_that_no_kind_admits(committing_tree: Path) -> None:
+    (committing_tree / "docs/stray.md").write_text("# A page\n", encoding="utf-8")
+    git(committing_tree, "add", "docs/stray.md")
+    git(committing_tree, "commit", "-qm", "a page", "--", "docs/stray.md")
+    assert run_memento(committing_tree, "commit", "record the decision", OPEN_EVENTS_FILE).exit_code == 0
+
+
+def test_a_failure_of_its_own_refuses_a_journal(committing_tree: Path) -> None:
+    events = committing_tree / OPEN_EVENTS_FILE
+    events.write_text(events.read_text(encoding="utf-8") + "no event line\n", encoding="utf-8")
+    assert_commit_refused(committing_tree, f"the records hold {failure_told(committing_tree)}", "subject", OPEN_EVENTS_FILE)
 
 
 def test_a_non_journal_record_commits_from_a_linked_worktree_on_named_paths(committing_tree: Path, tmp_path: Path) -> None:
@@ -168,9 +197,10 @@ def test_a_malformed_span_is_refused(side_worktree: Path) -> None:
     assert_commit_refused(side_worktree, message, "--span", "2026-10-01-Side", "subject", SIDE_FILES[0])
 
 
-def test_a_failing_check_refuses_a_span_commit_in_a_linked_worktree(side_worktree: Path) -> None:
+def test_a_failing_check_refuses_a_record_beside_a_span_in_a_linked_worktree(side_worktree: Path) -> None:
     replace_once(side_worktree, "docs/results.md", "2026-10-01", "October")
-    assert_commit_refused(side_worktree, "the records hold 1 FAIL; 'memento check' lists them", "--span", SIDE_SPAN, "subject", SIDE_FILES[0])
+    replace_once(side_worktree, CAPABILITIES, "slices its input.", "slices its input in pieces.")
+    assert_commit_refused(side_worktree, f"the records hold {failure_told(side_worktree)}", "--span", SIDE_SPAN, "subject", SIDE_FILES[0], CAPABILITIES)
 
 
 def test_a_named_span_commits_other_records_beside_its_journal_from_a_linked_worktree(side_worktree: Path) -> None:
@@ -199,7 +229,9 @@ def test_a_new_record_commits_beside_the_record_that_points_at_it(committing_tre
     draft.write_text("# A plan\n", encoding="utf-8")
     plan = run_memento(committing_tree, "spec", "add", "a-plan", str(draft)).stdout.strip()
     replace_once(committing_tree, CAPABILITIES, "slices its input.", f"slices its input, as {plan} says.")
-    assert_commit_refused(committing_tree, "the records hold 1 FAIL; 'memento check' lists them", "subject", CAPABILITIES)
+    result = run_memento(committing_tree, "commit", "subject", CAPABILITIES)
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"refused: the records hold 1 FAIL, first {CAPABILITIES}")
     assert run_memento(committing_tree, "commit", "add and cite a plan", CAPABILITIES, plan).exit_code == 0
 
 
