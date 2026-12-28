@@ -8,7 +8,7 @@
       "name": "memento",
       "source": "./plugin",
       "description": "A memory and record-keeping system for agents without continuity across sessions.",
-      "version": "0.12.3",
+      "version": "0.13.0",
       "author": {
         "name": "ryzhakar"
       },
