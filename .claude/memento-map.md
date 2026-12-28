@@ -14,12 +14,12 @@
 | docs/results.md | results | need | unused: no contenders; memento requires the table |
 | docs/measurements.yaml | measurement | need | every performance reading, with its context |
 | docs/specs/ | spec | need | current specifications of unbuilt work |
-| docs/user_deferred_items.md | deferral | need | the owner's postponed work |
+| docs/user_deferred_items.md | deferral | need | work a person postponed |
 | docs/string_comparison_recipes.md | string_recipes | need | unused: no string comparison; memento requires the file |
 | docs/label-audit-methodology.md | label_audit | need | unused: no labels; memento requires the file |
 | docs/label-data-defects.md | label_defects | need | unused: no labels; memento requires the file |
 | docs/orchestration_log/history/{date}/failures*.md | failure | latent | diagnosed failures |
-| docs/reference/ | reference | latent | upstream specifications as the owner supplied them |
+| docs/reference/ | reference | latent | upstream specifications as a person supplied them |
 | docs/orchestration_log/history/{date}/ | report | latent | nothing stood at ratification; closed to new files |
 | docs/orchestration_log/archive/ | archived | latent | out of force, kept |
 | docs/orchestration_log/recon/{date}/ | scratch | latent | drafts, claims, worker returns |

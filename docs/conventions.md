@@ -54,4 +54,4 @@ never   leave a correction only in the message
 why     a correction lives only in the running agent's context, and the next agent briefed from the same file repeats the defect
 ground  docs/orchestration_log/history/2026-10-16/events.md, the decision line of 2026-10-16 adopting commons line 91 (maximalist-review, 2026-10-16T21:13+0300)
 
-## owner
+## people
