@@ -9,6 +9,7 @@ from tests.conftest import HISTORY, KEEPER, commit_tree, git, replace_once, run_
 
 OPEN_EVENTS_FILE = f"{HISTORY}/2026-10-01/events.md"
 EVENING = datetime.fromisoformat("2026-10-01T19:00:00+02:00")
+NEXT_DAY = datetime.fromisoformat("2026-10-02T09:00:00+02:00")
 
 
 def tree_bytes(root: Path) -> dict[str, bytes]:
@@ -60,6 +61,32 @@ def test_patdown_reports_what_moved_since_the_newest_close(record_tree: Path) ->
         ),
     )
     assert tree_bytes(record_tree) == before
+
+
+def test_patdown_leaves_out_the_closed_spans_own_journal_once_it_is_committed(record_tree: Path) -> None:
+    (record_tree / "notes.txt").write_text("left over\n", encoding="utf-8")
+    run_memento(record_tree, "events", "add", "self", "decision", "keep the verbs")
+    run_memento(record_tree, "digest", "close", "s", "o", "n")
+    assert f"(dirty: {HISTORY}/2026-10-01/events.md, notes.txt)" in (record_tree / HISTORY / "2026-10-01/session.md").read_text(encoding="utf-8")
+    records = git(record_tree, "rev-parse", "--short", commit_tree(record_tree, "close the span")).strip()
+    assert f"\nanomalies\ncommit  {records} close the span\ndirty   - notes.txt\ncheck   " in run_memento(record_tree, "patdown").stdout
+
+
+def test_patdown_leaves_out_the_new_folder_a_span_closed_in_once_it_is_committed(record_tree: Path) -> None:
+    run_memento(record_tree, "digest", "close", "s", "o", "n")
+    commit_tree(record_tree, "close the span")
+    run_memento(record_tree, "events", "open", "the next day", now=NEXT_DAY)
+    run_memento(record_tree, "digest", "close", "s", "o", "n", now=NEXT_DAY)
+    assert f"(dirty: {HISTORY}/2026-10-02/)" in (record_tree / HISTORY / "2026-10-02/session.md").read_text(encoding="utf-8")
+    commit_tree(record_tree, "close the next day")
+    assert "\ndirty " not in run_memento(record_tree, "patdown").stdout
+
+
+def test_patdown_reports_another_spans_journal_gone_since_the_close(record_tree: Path) -> None:
+    run_memento(record_tree, "events", "open", "--suffix", "side", "beside")
+    run_memento(record_tree, "digest", "close", "--span", "2026-10-01", "s", "o", "n")
+    commit_tree(record_tree, "close the span")
+    assert f"dirty   - {HISTORY}/2026-10-01/events-side.md\n" in run_memento(record_tree, "patdown").stdout
 
 
 def test_patdown_counts_the_failing_findings(record_tree: Path) -> None:

@@ -1,5 +1,7 @@
 """Reading the records back at a session's start: the pat-down, which writes nothing."""
 
+from pathlib import PurePosixPath
+
 import typer
 
 from memento import Environment, Refusal, refusals_reported
@@ -19,6 +21,8 @@ from memento.journal_spans import (
     open_spans,
     reported_spans,
     span_events,
+    span_files,
+    span_of,
     span_or_file,
     span_path,
 )
@@ -42,8 +46,8 @@ CUT_MARK = " […]"
 PATDOWN_HELP = (
     "Pat down the records in one short report: the found state (HEAD with the paths git reports changed, and every open span with the "
     "minute it opened); the anomalies against the baseline (each commit since the baseline's HEAD, each changed path added or gone since "
-    "it, each open span the baseline closed, or every open span when there is no baseline, and the count of FAIL findings 'memento check' "
-    "reports); the baseline, the newest close block; and the last events of each open span, or of the newest span when none is open. "
+    "it, the closed span's own journal left out once committed, each open span the baseline closed, or every open span when there is no "
+    "baseline, and the count of FAIL findings 'memento check' reports); the baseline, the newest close block; and the last events of each open span, or of the newest span when none is open. "
     f"--span, MEMENTO_SPAN or a .memento-span file narrows baseline and events to one span. Holds at most {ANOMALY_LINES} commits, "
     f"{ANOMALY_LINES} changed paths and {TAIL_LINES} events, and cuts a line at {LINE_WIDTH} characters, naming the command that prints the rest. Reads "
     ".claude/memento.yaml, every record, and git. Writes nothing. Refuses: a repository whose HEAD names no commit; a span off the "
@@ -85,11 +89,17 @@ def commits_since(corpus: Corpus, head: Head) -> list[str]:
     return bounded(commits, ANOMALY_LINES, COMMIT_ROW, f"git log --oneline {since}")
 
 
-def dirty_moves(baseline: Head | None, found: Head) -> list[str]:
-    """One anomaly line per changed path that appeared or went away since the baseline."""
+def own_paths(schema: Schema, closed: ClosedSpan) -> frozenset[str]:
+    """The paths git names a closed span's own journal by: its files, and their folder while git tracks nothing in it."""
+    span = span_of(schema, DIGEST_KIND, closed.file)
+    return frozenset() if span is None else span_files(schema, span) | {f"{PurePosixPath(closed.file).parent}/"}
+
+
+def dirty_moves(baseline: Head | None, found: Head, own: frozenset[str] = frozenset()) -> list[str]:
+    """One anomaly line per changed path that appeared or went away since the baseline, the closed span's own journal left out once it is committed."""
     before = set(baseline.dirty) if baseline else set()
     appeared = [labelled(DIRTY_ROW, f"{ADDED_MARK} {path}") for path in found.dirty if path not in before]
-    gone = [labelled(DIRTY_ROW, f"{REMOVED_MARK} {path}") for path in sorted(before - set(found.dirty))]
+    gone = [labelled(DIRTY_ROW, f"{REMOVED_MARK} {path}") for path in sorted(before - set(found.dirty) - own)]
     return bounded(appeared + gone, ANOMALY_LINES, DIRTY_ROW, "git status --short")
 
 
@@ -101,7 +111,7 @@ def baseline_anomalies(corpus: Corpus, closed: ClosedSpan | None, found: Head) -
         head = baseline_head(closed, corpus.schema["kinds"]["digest"]["close_label_width"])
     except Refusal as unreadable:
         return [labelled(CLOSE_ROW, f"the baseline close block is unreadable: {unreadable}"), *dirty_moves(None, found)]
-    return commits_since(corpus, head) + dirty_moves(head, found)
+    return commits_since(corpus, head) + dirty_moves(head, found, own_paths(corpus.schema, closed))
 
 
 def span_anomalies(schema: Schema, closed: ClosedSpan | None, opened: list[SpanEvents]) -> list[str]:
