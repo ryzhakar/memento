@@ -1,17 +1,14 @@
 {
   "name": "memento",
   "owner": {
-    "name": "ryzhakar"
+    "name": "memento"
   },
   "plugins": [
     {
       "name": "memento",
       "source": "./plugin",
       "description": "A memory and record-keeping system for agents without continuity across sessions.",
-      "version": "0.14.0",
-      "author": {
-        "name": "ryzhakar"
-      },
+      "version": "0.15.0",
       "repository": "https://github.com/ryzhakar/memento",
       "license": "MIT"
     }
