@@ -1,5 +1,6 @@
 """`memento init` writes a schema and stubs that pass `memento check` at once, and writes over nothing."""
 
+import re
 import subprocess
 import sys
 
@@ -60,6 +61,13 @@ def test_init_names_the_handle_it_was_given_and_nobody_otherwise(tmp_path: Path,
         schema = (root / ".claude/memento.yaml").read_text()
         assert said in schema
         assert "Robin Sample" not in schema
+
+
+def test_init_writes_the_same_bytes_on_any_day_when_it_is_given_the_day(tmp_path: Path) -> None:
+    root = fresh_repository(tmp_path)
+    run(root, "init", "--ratified-on", "2020-02-02")
+    written = [path for path in root.rglob("*") if path.is_file() and ".git" not in path.relative_to(root).parts]
+    assert {day for path in written for day in re.findall(r"\d{4}-\d{2}-\d{2}", path.read_text())} == {"2020-02-02"}
 
 
 def test_init_under_quiet_writes_and_prints_nothing(tmp_path: Path) -> None:

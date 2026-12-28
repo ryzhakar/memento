@@ -244,7 +244,7 @@ provenance_form:
   written_as: Inline attribution in the record's text; events lines carry it in their fields.
   author_class: '"ruling" (a person), "measured" or "witnessed" (self), a tool name (substrate), "reported by <name>" (peer). No attributing word means unknown.'
   people: @@PERSON@@.
-  example: '"— ruling, @@TODAY@@, grounded on CLAUDE.md@<sha>"; "— measured, @@TODAY@@".'
+  example: '"— ruling, @@RATIFIED_ON@@, grounded on CLAUDE.md@<sha>"; "— measured, @@RATIFIED_ON@@".'
   pointer_durability: Every path a mark names is committed, or commit SHA. recon/ carries no provenance.
 
 # Files in the record space that are no records; a path ending in / covers all beneath it:

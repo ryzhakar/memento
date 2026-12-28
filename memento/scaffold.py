@@ -14,7 +14,6 @@ from memento.schema import SCHEMA_HOME
 
 PLACEHOLDER_RATIFIED_ON = "@@RATIFIED_ON@@"
 PLACEHOLDER_PERSON = "@@PERSON@@"
-PLACEHOLDER_TODAY = "@@TODAY@@"
 CHARTER_STUB = """# {name}
 
 @docs/ground-truth.md
@@ -115,24 +114,24 @@ def project_block(ratified_on: str, main_branch: str, code_roots: list[str], mea
     return yaml.safe_dump(block, sort_keys=False)
 
 
-def schema_text(person: str | None, ratified_on: str, today: str, project: str) -> str:
+def schema_text(person: str | None, ratified_on: str, project: str) -> str:
     """The scaffold schema with its placeholders filled and the `project:` block appended."""
     template = resources.files("memento").joinpath("scaffold/memento.yaml").read_text()
-    filled = template.replace(PLACEHOLDER_RATIFIED_ON, ratified_on).replace(PLACEHOLDER_PERSON, NOBODY_NAMED if person is None else f"{person} decides on everything here").replace(PLACEHOLDER_TODAY, today)
+    filled = template.replace(PLACEHOLDER_RATIFIED_ON, ratified_on).replace(PLACEHOLDER_PERSON, NOBODY_NAMED if person is None else f"{person} decides on everything here")
     return filled + "\n" + project
 
 
 def shipped_default() -> str:
     """The text of the plugin's `config/default.yaml`: the scaffold schema with neutral values, generated so the two never differ."""
     project = project_block("2000-01-01", "main", [], "", "docs", 9)
-    return schema_text(None, "2000-01-01", "2000-01-01", project)
+    return schema_text(None, "2000-01-01", project)
 
 
 def scaffold(root: Path, name: str, person: str | None, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int, goal: str = NO_GOAL) -> list[str]:
     """Write the schema and every stub under root, refusing to touch a path that already exists; return the paths written."""
     project = project_block(ratified_on, main_branch, code_roots, measured_cli, commit_type, words)
     files = {
-        SCHEMA_HOME: schema_text(person, ratified_on, date.today().isoformat(), project),
+        SCHEMA_HOME: schema_text(person, ratified_on, project),
         "CLAUDE.md": CHARTER_STUB.format(name=name, goal=goal),
         ".claude/memento-map.md": map_stub(name),
         **STUBS,
