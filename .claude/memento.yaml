@@ -364,3 +364,6 @@ project:
   measured_cli: memento/__main__.py
   commit_type: docs
   commit_subject_words: 9
+  journal_corrections:
+    - commit: c5bad0babfd9def22cbed277a594c9fa8639f1b7
+      ruling: docs/orchestration_log/history/2026-12-28/events.md 2026-12-28T22:13
