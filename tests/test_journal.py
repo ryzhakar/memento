@@ -249,6 +249,17 @@ def test_a_failure_lands_as_its_entry_and_its_events_line_together(record_tree: 
     assert result.stdout.endswith(f"{FAILURES}: Correction: the writer refuses it\n{OPEN_EVENTS_FILE}: {line}\n")
 
 
+def test_a_failure_whose_parts_already_open_with_their_labels_lands_with_each_label_once(record_tree: Path) -> None:
+    title, happened, mechanism, correction = FAILURE_PARTS
+    labelled = (f"What happened: {happened}", mechanism, f"Correction: {correction}")
+    assert run_memento(record_tree, "failure", "add", title, *labelled).exit_code == 0
+    assert (record_tree / FAILURES).read_text(encoding="utf-8") == "# 2026-10-01 — failures\n\n" + FAILURE_ENTRY
+
+
+def test_a_failure_part_holding_its_label_alone_is_refused_as_empty(record_tree: Path) -> None:
+    assert_refused_landing_nothing(record_tree, "Mechanism is empty", "failure", "add", "t", "w", "Mechanism: ", "c", now=FIXED_NOW)
+
+
 def test_a_second_failure_extends_the_failures_file(record_tree: Path) -> None:
     run_memento(record_tree, "failure", "add", *FAILURE_PARTS)
     run_memento(record_tree, "failure", "add", "Another", "a", "m", "c")

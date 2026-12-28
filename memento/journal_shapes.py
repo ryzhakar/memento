@@ -183,7 +183,7 @@ def failure_entry(shape: Shape, title: str, texts: Sequence[str]) -> FailureEntr
         raise Refusal(f"{len(texts)} paragraphs given; the schema's failure kind takes {len(shape.names)}: {', '.join(shape.names)}")
     try:
         visible_single_line("title")(title)
-        paragraphs = {label: visible_single_line(label)(text) for label, text in zip(shape.names, texts, strict=True)}
+        paragraphs = {label: visible_single_line(label)(text.removeprefix(f"{label}{LABEL_MARK} ")) for label, text in zip(shape.names, texts, strict=True)}
     except ValueError as unfit:
         raise Refusal(str(unfit)) from unfit
     return FailureEntry(title=title, paragraphs=paragraphs)

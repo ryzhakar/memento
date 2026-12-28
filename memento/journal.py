@@ -525,7 +525,7 @@ def add_failure(environment: Environment, title: str, texts: Sequence[str], want
 def add_failure_entry(
     ctx: typer.Context,
     title: str = typer.Argument(..., help="The failure's title, one line."),
-    paragraphs: list[str] = typer.Argument(..., help="One line per failure label, in the schema's order: what happened, the mechanism, the correction."),
+    paragraphs: list[str] = typer.Argument(..., help="One line per failure label, in the schema's order: what happened, the mechanism, the correction. The label is written for you; one already there is not written twice."),
     span: str | None = span_option(),
     quiet: bool = quiet_option(),
 ) -> None:
