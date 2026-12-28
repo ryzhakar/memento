@@ -9,6 +9,13 @@ never   commit on main, rewrite it, or wait for the owner to sign off on a relea
 why     the owner does not sign off on releases, and every member installs from main and its tags, so main holds released states only
 ground  owner ruling, 2026-12-24, "you can release things without me. i don't sign off on them.", recorded in docs/orchestration_log/history/2026-10-21/events.md; the branch itself from the owner ruling of 2026-10-22 in the same file
 
+### update-the-installed-plugin
+when    a release is on main and tagged
+do      run `claude plugin marketplace update memento`, then `claude plugin update memento@memento`, once as it stands and once from the home folder with `--scope project`, and look at `claude plugin list`
+never   count a release as done while the installed plugin is older
+why     members run the plugin that is installed, and 0.11.1 to 0.12.0 never reached them
+ground  docs/orchestration_log/history/2026-12-28/events.md, the decision line of 2026-12-28 on the update; the owner ruling of 2026-12-28T13:56 on rolling out plugins, quoted in the same file
+
 ## code
 
 ## measuring & quoting
