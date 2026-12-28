@@ -33,7 +33,7 @@ Verified by grepping each shipped body for every sibling name.
 
 | Skill | Names in its body |
 |---|---|
-| authority-check | corpus-reconciliation, owner-ruling, record-writing, skill-creation |
+| authority-check | corpus-reconciliation, event-capture, owner-ruling, record-writing, skill-creation |
 | corpus-reconciliation | authority-check, event-capture, record-writing, schema-resolution |
 | event-capture | authority-check, record-writing, schema-resolution |
 | owner-ruling | authority-check, event-capture, record-writing |
@@ -53,7 +53,7 @@ The built graph departs from the plan's:
 
 The plan records schema-resolution and authority-check as leaves. Neither is. `skill-creation` is the graph's only leaf.
 
-These pairs name each other: authority-check ↔ corpus-reconciliation, authority-check ↔ owner-ruling, authority-check ↔ record-writing, corpus-reconciliation ↔ record-writing, event-capture ↔ record-writing, event-capture ↔ schema-resolution, owner-ruling ↔ record-writing, record-promotion ↔ record-writing, record-promotion ↔ schema-resolution. The plan's graph is acyclic; the built graph is not. The plan's wave ordering no longer derives from it.
+These pairs name each other: authority-check ↔ corpus-reconciliation, authority-check ↔ event-capture, authority-check ↔ owner-ruling, authority-check ↔ record-writing, corpus-reconciliation ↔ record-writing, event-capture ↔ record-writing, event-capture ↔ schema-resolution, owner-ruling ↔ record-writing, record-promotion ↔ record-writing, record-promotion ↔ schema-resolution. The plan's graph is acyclic; the built graph is not. The plan's wave ordering no longer derives from it.
 
 The plan gives record-writing one outbound edge. It has the most of any skill.
 

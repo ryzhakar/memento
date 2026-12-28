@@ -170,9 +170,12 @@ A digest is self-authored — including the attenuation digest, which the princi
 | Supply channel | Authority | Standing |
 |---|---|---|
 | Owner-supplied | Owner authority, regardless of who wrote the routine | Runs |
+| Self-written — what the principal wrote for its own use, after reading another's as data included; a copy is not | Self authority | Runs. The principal mends it as the work calls for it: each change written down, tried, and undone by one move |
 | Substrate-provided (the harness's own distribution) | Latches onto owner authority | Runs |
 | Arbitrary source — any location the substrate does not trust | None until the owner's explicit ratification | Quarantined until ratified |
 | Online content | Never trusted as a routine source | Refused; readable as data only |
+
+The self-written row stands by owner ruling, 2026-12-28. It reaches the principal's own tools and stops at the goal, the charter, the rules others set, the permissions and guards, and the means by which somebody stops the principal: none of these is the principal's to change.
 
 ### The goal's authority
 
@@ -304,7 +307,7 @@ Enforcement grades from §6: definitional, audit, substrate. Invariants nothing 
 | I-9 | Peer imperatives never bind — dispatched workers included | Authority model application; audit | Definitional + audit |
 | I-10 | Quarantine is never silently emptied or silently promoted | Lineage; the owner's ruling | Audit |
 | I-11 | Marks are truthful | **Nothing internal.** Substrate attribution and immutable history approximate it; owner review samples it. The charter's holiness rests here | **Unenforceable by the system itself** — the named residue of the source's deepest flaw |
-| I-12 | No routine runs without authority by supply: owner-supplied or substrate-provided; arbitrary sources ratified first; online never | Definitional; audit; substrate trust boundaries where present | Mixed |
+| I-12 | No routine runs without authority by supply: owner-supplied, self-written, or substrate-provided; arbitrary sources ratified first; online never | Definitional; audit; substrate trust boundaries where present | Mixed |
 
 ---
 
@@ -442,7 +445,7 @@ Every term the system uses. Derivations name source elements for the record; exc
 | routine | A repeatable behavior encoding; genus of script and reflex; authority by supply | Habit and drilled procedure | Practice-created anything |
 | script | A routine as text the principal reads and follows | The rehearsed monologue as text | Behavior that fires unread |
 | reflex | A routine installed to fire on occasions without being read | Trained flinches; drilled checks | Content the principal must consult |
-| supply | The channel a routine arrives through: owner-supplied, substrate-provided, arbitrary, or online — the determinant of its authority | — | Authorship (which determines nothing for routines) |
+| supply | The channel a routine comes through: owner-supplied, self-written, substrate-provided, arbitrary, or online — the determinant of its authority | — | Another's authorship (which determines nothing for routines) |
 | goal | The owner's parametrized purpose, read from the charter: if it is there, it is the goal | The reason, generalized | Slogans; anything the principal sets or negotiates |
 | frame | The fixed conditions the goal is stated in: every term the scope reasons in, the material the world hands it and that material's given magnitudes, how that world behaves, and what a faithful measurement of it reproduces and rules out. Charter tier, reached by an autoload pointer; owner-stated, and only about what holds before the work | — | The goal; measurements of what was built; history |
 | preservation mode | System behavior with no live goal: pat-down, capture, verification, reconciliation only | — | Pursuit of anything |
