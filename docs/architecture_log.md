@@ -20,3 +20,10 @@ FROM → TO:     `memento commit` refused every record while any record failed t
 WHY:           A page that no kind admits, or another member's half-written record, kept a journal from being committed, and members fell back to plain git.
 INVALIDATES:   Every note that `memento commit` proves the whole check green: a commit of the journal alone proves only its own files.
 EVIDENCE:      tests/test_commit.py; released in v0.13.0.
+
+## 2026-12-28 — A person is a handle, and nobody is the owner by default
+KIND:          runnable
+FROM → TO:     A journal line's human actor was `owner`, with git's user name filled in beside it, and only a kind verified `owner-stated` stood on a human's word → the actor is `person:<handle>` or `user`, git's name is written nowhere, `person-stated` is the word for it, and a ground may name a ruling, a person or the user, each with its date.
+WHY:           Two people can decide on different matters of one project, and the full name from git went into public journals that nobody had asked to carry it.
+INVALIDATES:   Every note that the journal's human actor must be `owner`, that init reads the human's name from git, and that the skill for carrying out a ruling is `owner-ruling`: it is `ruling-execution`. Lines and schemas that say `owner`, `owner:<name>` or `owner-stated` still agree, this project's own among them.
+EVIDENCE:      tests/test_event.py, tests/test_scaffold.py and tests/test_check_port.py; released in v0.15.0.
