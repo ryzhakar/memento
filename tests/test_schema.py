@@ -3,9 +3,11 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
-from memento.schema import kind_for
-from tests.conftest import fixture_schema, run_memento
+from memento.scaffold import shipped_default
+from memento.schema import kind_for, refuse_malformed_path_lists
+from tests.conftest import SCHEMA_PATH, fixture_schema, replace_once, run_memento
 
 USAGE_ERROR_EXIT_CODE = 2
 
@@ -73,3 +75,35 @@ def test_a_group_registered_before_its_verbs_answers_no_such_command(record_tree
     result = run_memento(record_tree, group, "add")
     assert result.exit_code == USAGE_ERROR_EXIT_CODE
     assert "No such command 'add'" in result.stderr
+
+
+FORM = "write each entry as '- path: <path>'"
+
+
+@pytest.mark.parametrize("key", ["products", "retired"])
+@pytest.mark.parametrize("verb", ["check", "patdown"])
+@pytest.mark.parametrize(
+    ("value", "fault"),
+    [
+        ("[{path: a.md}, sentence.md]", "entry 2 is 'sentence.md'"),
+        ("[{reason: no path}]", "entry 1 is {'reason': 'no path'}"),
+        ("[{path: }]", "entry 1 is {'path': None}"),
+        ("sentence.md", "holds 'sentence.md', not a list"),
+        ("", "holds None, not a list"),
+    ],
+)
+def test_a_malformed_path_list_is_refused_with_its_form(record_tree: Path, key: str, verb: str, value: str, fault: str) -> None:
+    replace_once(record_tree, SCHEMA_PATH, f"{key}: []", f"{key}: {value}")
+    result = run_memento(record_tree, verb)
+    assert result.exit_code == 1
+    assert f"refused: {SCHEMA_PATH} '{key}:' {fault}" in result.stderr
+    assert FORM in result.stderr
+
+
+@pytest.mark.parametrize("key", ["products", "retired"])
+def test_the_commented_example_in_the_shipped_schema_is_a_list_memento_reads(key: str) -> None:
+    lines = shipped_default().splitlines()
+    start = lines.index(f"# {key}:")
+    example = "\n".join(line.removeprefix("# ") for line in lines[start : lines.index(f"{key}: []")])
+    assert yaml.safe_load(example)[key][0].keys() == {"path", "reason"}
+    refuse_malformed_path_lists(yaml.safe_load(example))

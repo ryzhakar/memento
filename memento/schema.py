@@ -25,6 +25,7 @@ EXACT_HOME_RANK = 0
 WILDCARD_HOME_RANK = 1
 DIRECTORY_HOME_RANK = 2
 OWN_KIND_FIELDS = ("home", "tier", "load", "verification")
+PATH_LISTS = ("products", "retired")
 SPAN_HOME = re.compile(r"[^*{}]+/\{date\}/[^*{}/]+\*\.md")
 
 KNOWN_KINDS = (
@@ -68,7 +69,22 @@ def load_schema(root: Path) -> Schema:
     schema_file = root / SCHEMA_HOME
     if not schema_file.is_file():
         raise Refusal(f"{SCHEMA_HOME} not found under {root}; run `memento init` in a new project")
-    return schema_mapping(yaml.safe_load(schema_file.read_text(encoding="utf-8")))
+    schema = schema_mapping(yaml.safe_load(schema_file.read_text(encoding="utf-8")))
+    refuse_malformed_path_lists(schema)
+    return schema
+
+
+def refuse_malformed_path_lists(schema: Schema) -> None:
+    """Refuse a `products` or `retired` that is no list, and each of their entries that names no path."""
+    faults = []
+    for key in PATH_LISTS:
+        entries = schema.get(key, [])
+        if not isinstance(entries, list):
+            faults.append(f"'{key}:' holds {entries!r}, not a list")
+            continue
+        faults += [f"'{key}:' entry {number} is {entry!r}" for number, entry in enumerate(entries, 1) if not (isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"])]
+    if faults:
+        raise Refusal(f"{SCHEMA_HOME} {'; '.join(faults)}; write each entry as '- path: <path>' with a 'reason: <why>' line under it, and a list without entries as []")
 
 
 def load_corpus(root: Path) -> Corpus:

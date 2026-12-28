@@ -248,6 +248,14 @@ provenance_form:
   example: '"— owner ruling, @@TODAY@@, grounded on CLAUDE.md@<sha>"; "— measured, @@TODAY@@".'
   pointer_durability: Every path a mark names is committed, or commit SHA. recon/ carries no provenance.
 
+# Files in the record space that are no records; a path ending in / covers all beneath it:
+# products:
+#   - path: <file, or folder ending in />
+#     reason: <what makes it a product, and who reads it>
 products: []
 
+# Records out of force that stay where they are:
+# retired:
+#   - path: <file>
+#     reason: <what replaced it, and when>
 retired: []
