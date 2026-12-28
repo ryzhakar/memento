@@ -20,7 +20,7 @@ Replace a promoted record seated in any tier but charter by supersession — rep
 
 Correct a record seated in the charter tier — rewriting it where it sits — through record-writing; never supersede one.
 
-Leave every change to the charter, and to the goal — the purpose the charter sets — with the owner, the human whose project this is; never change either without an owner act.
+Leave every change to the charter, and to the goal — the purpose the charter sets — with the person who decides on it; never change either without their act.
 </settle-the-move>
 
 <check-the-evidence>
@@ -46,7 +46,7 @@ Give the command at least one ground before moving it; never move an ungrounded 
 
 Make the grounded command a directive — an instruction to later work, carrying its ground, identified by where it applies and what it commands; never make a directive of anything else.
 
-Take a directive from the owner or from the work done here, grounded either way; never take one from another author.
+Take a directive from the person who decides on its matter or from the work done here, grounded either way; never take one from another author.
 
 Shape the directive at authoring for repetition-safety — running it twice harms no more than once; never shape one without it.
 
@@ -57,8 +57,8 @@ Change a directive seated in any tier but charter by supersession; never edit su
 End a directive at fulfillment, at expiry, or at supersession; never end one by silence.
 </check-the-ground>
 
-<take-the-owners-word>
-Open this gate on the owner's word; never open it on a reading of what the charter needs.
+<take-the-persons-word>
+Open this gate on the word of the person who decides on the standing rules, or, for a goal, on the goal; never open it on a reading of what the charter needs.
 
 Read the nominee's grounds before placing it; never commit a nominee whose grounds go unread.
 
@@ -66,12 +66,12 @@ Place the nominee in the charter with its lineage where the charter holds nothin
 
 Record the commitment with its date; never leave one unrecorded.
 
-Create an autoload pointer — a charter entry whose target loads with the charter — from owner-authored or owner-directed charter content; never create one from anything else.
+Create an autoload pointer — a charter entry whose target loads with the charter — from charter content which that person wrote or directed; never create one from anything else.
 
 Retarget an autoload pointer by correction through record-writing; never retarget one silently.
 
 End an autoload pointer by removing it from the charter; never end one by retiring its target.
-</take-the-owners-word>
+</take-the-persons-word>
 
 <shape-the-goal>
 Read the goal from the charter as it stands; never negotiate what it says.
@@ -82,15 +82,15 @@ Give every goal an object — the testable end condition or tended condition it 
 
 Give every terminal goal its completion evidence — the artifact or observation, named before pursuit, that shows the object reached to a later stretch of work remembering nothing; never let it be named after pursuit begins.
 
-Take from the owner, where the owner supplies them, the goal's rationale — what the owner says stands behind it, breaking ties and answering questions of reach — its constraints, which bound pursuit apart from the object, its priority, the total order that settles conflict among two goals or more, and its review point, the condition or date at which the owner re-examines it; never supply any of the four.
+Take from the person who decides on the goal, where they supply them, the goal's rationale — what they say stands behind it, breaking ties and answering questions of reach — its constraints, which bound pursuit apart from the object, its priority, the total order that settles conflict among two goals or more, and its review point, the condition or date at which they re-examine it; never supply any of the four.
 
-Link a subgoal — a goal made part of another — under the parent the owner decomposed; never let a goal appear under itself.
+Link a subgoal — a goal made part of another — under the parent that person decomposed; never let a goal appear under itself.
 
 Carry the parent's constraints down to the subgoal; never let a subgoal loosen what its parent forbids.
 
 Identify a goal by its object within this project; never identify one by its wording.
 
-End a goal when its completion evidence is verified or when the owner retires it; never end one on a reading of the work.
+End a goal when its completion evidence is verified or when that person retires it; never end one on a reading of the work.
 </shape-the-goal>
 
 <write-the-move>
@@ -102,7 +102,7 @@ Leave the goal where the charter states it; never copy it onto the dossier.
 
 Read the dossier as holding force until replaced and reached at need; never expect it to arrive on its own.
 
-Let the owner write the dossier freely; never gate an owner's write.
+Let a person write the dossier freely in the matters they decide on; never gate such a write.
 
 Pass every other write into the dossier through a gate; never place ungated content there.
 

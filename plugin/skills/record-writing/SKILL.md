@@ -3,7 +3,7 @@ name: record-writing
 description: >
   Write one record — a written statement kept on a durable location, made to outlast the work that wrote it.
   "write this down", "record this", "save this", "replace this record", "where does this go",
-  or any write performed by event-capture, record-promotion, staging-relay, span-closure, corpus-reconciliation, or owner-ruling.
+  or any write performed by event-capture, record-promotion, staging-relay, span-closure, corpus-reconciliation, or ruling-execution.
 ---
 
 <settle-what-is-written>
@@ -25,7 +25,7 @@ Write a record at whatever length it needs; never trim one to a size.
 
 Put in a disposable location — a path class declared out of persistence, where anything may be rewritten, erased, or created at any moment — what the work in hand needs; never put there a record that has to outlast it.
 
-Let every record but a resolved deferral — an item the owner put off and the work has since carried out — cease by living in a disposable location; never destroy one.
+Let every record but a resolved deferral — an item that a person put off and the work has since carried out — cease by living in a disposable location; never destroy one.
 </find-the-home>
 
 <bind-the-mark>
@@ -61,7 +61,7 @@ Correct a record seated in the charter tier in place; never supersede one.
 
 Rewrite what the correction changes; never rewrite the rest of the record.
 
-Correct such a record on an owner-ruling decision alone; never correct one on another authority.
+Correct such a record on a ruling alone, the decision of a person in a matter they decide on; never correct one on another authority.
 
 Rewrite the record's mark in the same act; never leave the prior mark standing.
 
@@ -79,7 +79,7 @@ Carry into that change what the deleted deferral said and what resolved it; neve
 <read-the-status>
 Read every record's status — its force state — as live (in force), superseded (replaced, its lineage kept), quarantined, or retired (out of force by decision, kept); never read a fifth.
 
-Read quarantined from unknown-authored content or a record quarantining it, superseded from a link to a replacement, retired from an owner-ruling decision or a record retiring it, and live from none of these; never write a status as a field.
+Read quarantined from unknown-authored content or a record quarantining it, superseded from a link to a replacement, retired from a ruling or a record retiring it, and live from none of these; never write a status as a field.
 </read-the-status>
 
 <write-the-pointer>
@@ -107,6 +107,6 @@ Commit only the records you wrote, naming them, with the commit type and subject
 
 If `uv` is available, the tool does the placing, the checking and the committing and is the recommended way: `memento directive`, `memento change`, `memento fact`, `memento spec`, `memento baseline` and `memento measurement` write their kinds; `memento events`, `memento digest` and `memento failure` write the journal; `memento commit` checks everything first and commits the named paths alone; `memento help` lists every verb.
 
-The charter, the frame, the schema, the map and the deferrals are written by their owner or by you directly, then checked, with `memento check` if the tool is there.
+The charter, the frame, the schema and the deferrals are written by the person who decides on them, or by you on their word, the map by you alone, then checked, with `memento check` if the tool is there.
 </write-the-record-and-the-tool>
 

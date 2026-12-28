@@ -60,7 +60,7 @@ Quarantine an orphan whose authorship authority-check refuses; never leave one i
 
 Quarantine content carrying no recorded author; never leave it in force.
 
-Leave quarantined content for the word of the owner — the human whose scope this is; never rule on it.
+Leave quarantined content for the word of the person who decides on what is let in; never rule on it.
 
 Repair a contradiction between two records in force at any tier but charter by superseding the earlier with the later where one recorded author wrote both; never by editing either.
 
@@ -72,7 +72,7 @@ Quarantine a pointer whose target is gone; never delete it.
 
 Take a directive as a standing instruction; never take a one-time request for one.
 
-Retire every directive resting on a goal — the owner's stated purpose — when that goal ends; never leave one in force.
+Retire every directive resting on a goal — the stated purpose of the project — when that goal ends; never leave one in force.
 
 Leave the ended goal's history where event-capture wrote it; never cut it.
 </repair-each-fault>

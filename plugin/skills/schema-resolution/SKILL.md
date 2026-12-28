@@ -9,7 +9,7 @@ description: >
 ---
 
 <settle-the-scope>
-Resolve a schema for one scope — one project, holding one human owner, one goal set (what the project pursues), one charter (the project's governing file, loaded at every start), one set of records, and one schema; never stretch a scope across two projects.
+Resolve a schema for one scope — one project, holding one goal set (what the project pursues), one charter (the project's governing file, loaded at every start), one set of records, and one schema; never stretch a scope across two projects.
 
 Hold exactly one schema in force over a scope; never hold a second beside it.
 </settle-the-scope>
@@ -39,9 +39,9 @@ Find the schema's own kind, home, and tier declared beside every other kind; nev
 
 Let the pointer in the charter bring the schema along with it; never copy the schema's content into that file.
 
-Take the schema as the owner's own declaration; never author one in the owner's place.
+Take the schema as declared by the person who decides on the shape of the records; never author one in their place.
 
-Amend the schema on the owner's word; never amend it otherwise.
+Amend the schema on that person's word; never amend it otherwise.
 
 Record what each amendment replaced; never leave it unrecorded.
 </take-the-schema-as-declared>

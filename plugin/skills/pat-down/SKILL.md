@@ -31,7 +31,7 @@ Date the principal from the project's founding; never date it from this run.
 
 Count every write to the charter or to the records as a change to the principal; never treat one as leaving it untouched.
 
-Assume one principal for one project; never assume a second without the owner — the project's human — overriding.
+Assume one principal for one project; never assume a second without the word of the person who decides on everything here.
 
 Expect an earlier run to have halted in the middle of a span — one unbroken thread of work; never assume a run and a span end together.
 
@@ -67,7 +67,7 @@ Settle five things from the reading: which project this is, which goal the chart
 
 Read the charter's contents as they stand; never dispute or rewrite one.
 
-Leave every goal to the owner; never set, amend, or retire one.
+Leave every goal to the person who decides on the goal; never set, amend, or retire one.
 
 Where two goals conflict, follow the priority the charter supplies; never take one from elsewhere.
 
@@ -85,7 +85,7 @@ Treat the found state as information with no force while an assumption stands fa
 
 Record the failed assumption through the event-capture skill; never leave it unwritten.
 
-Wait for the owner to place a goal; never place one to end the wait.
+Wait for the person who decides on the goal to place one; never place it yourself to end the wait.
 </fall-back-when-an-assumption-fails>
 
 <stop-and-write-what-is-missing>

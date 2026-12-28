@@ -22,7 +22,7 @@ Read `span-closure` once the end of a stretch of work is signalled ahead of it; 
 
 Read `record-promotion` before a claim becomes a fact, a command becomes a directive, or a goal is written; never move a record up a tier without it.
 
-Read `owner-ruling` when the owner rules on content in quarantine, on a routine, or on the scope; never carry out such a ruling without it.
+Read `ruling-execution` when a person rules on content in quarantine, on a routine, or on the scope; never carry out such a ruling without it.
 
 Read `corpus-reconciliation` when two records in force contradict each other, or when an audit is due; never repair the corpus without it.
 
