@@ -13,3 +13,10 @@ FROM → TO:     `memento commit` refused a path absent from the working tree, a
 WHY:           Archiving a spec leaves one path gone and one new, and members committed such moves by hand.
 INVALIDATES:   Every instruction to commit a record's move or a new archive file with plain git.
 EVIDENCE:      tests/test_commit.py; released in v0.11.0.
+
+## 2026-12-28 — A journal commits past other records' failures
+KIND:          runnable
+FROM → TO:     `memento commit` refused every record while any record failed the check → journal files named alone are refused only for a failure of their own; one elsewhere is told on stderr. Any other record named still waits for the whole check.
+WHY:           A page that no kind admits, or another member's half-written record, kept a journal from being committed, and members fell back to plain git.
+INVALIDATES:   Every note that `memento commit` proves the whole check green: a commit of the journal alone proves only its own files.
+EVIDENCE:      tests/test_commit.py; released in v0.13.0.
