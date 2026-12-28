@@ -1,5 +1,8 @@
 """`memento patdown` measures the found state against the newest close block and writes nothing."""
 
+import os
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -145,3 +148,25 @@ def test_patdown_of_a_named_span_reports_its_own_baseline_and_events(record_tree
     own = run_memento(record_tree, "patdown").stdout
     assert "\nbaseline\nnone\n\ntail 2026-10-01-side\n" in own
     assert "\ntail 2026-10-01\n" not in own
+
+
+REPOSITORY = Path(__file__).resolve().parent.parent
+
+
+def run_program(root: Path, *args: str, **variables: str) -> subprocess.CompletedProcess[bytes]:
+    """The memento program in a process of its own, as a member's shell starts it."""
+    return subprocess.run([sys.executable, "-m", "memento", *args], cwd=root, capture_output=True, env={**os.environ, "PYTHONPATH": str(REPOSITORY), **variables})
+
+
+def test_a_command_outside_any_repository_is_refused_without_a_traceback(tmp_path: Path) -> None:
+    done = run_program(tmp_path, "check")
+    assert done.returncode == 1
+    assert done.stderr.decode().startswith(f"refused: git reads no repository at {tmp_path}: ")
+    assert "Traceback" not in done.stderr.decode()
+
+
+def test_a_repository_of_another_user_is_refused_with_gits_own_remedy(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q", "-b", "main")
+    done = run_program(tmp_path, "check", GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+    assert done.returncode == 1
+    assert "safe.directory" in done.stderr.decode()

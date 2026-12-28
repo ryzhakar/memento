@@ -108,11 +108,11 @@ def check(ctx: typer.Context) -> None:
 
 
 def project_root() -> Path:
-    """The top level of the git repository the command runs in, refusing a working directory outside any."""
+    """The top level of the git repository the command runs in, refusing, in git's own words, a working directory where git reads none."""
     shown = git_exit_status(Path.cwd(), "rev-parse", "--show-toplevel")
     if shown.returncode != 0:
-        typer.echo(f"refused: {Path.cwd()} is not inside a git repository", err=True)
-        raise typer.Exit(REFUSED_EXIT_CODE)
+        typer.echo(f"refused: git reads no repository at {Path.cwd()}: {shown.stderr.decode(errors='replace').strip()}", err=True)
+        sys.exit(REFUSED_EXIT_CODE)
     return Path(shown.stdout.decode("utf-8").strip()).resolve()
 
 
