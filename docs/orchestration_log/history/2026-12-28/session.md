@@ -59,3 +59,16 @@ open    ryzhakar: whether to rewrite the public histories; the outside team's le
         about 2027-01-25: search these records for uses, harms and gaps of calling cards
         untried: the wake sentence of 0.13.0 in a new session, an agent's use of the part on its own tools
 next    after the start: rejoin the society by peers:resume, look whether the wake stands, read what came by estafette, then see whether this project's own schema takes the new words
+
+## Close — 2026-12-29T00:43
+
+HEAD    4985877 (clean)
+state   0.16.1 is released, main and tag v0.16.1 at df714ab; main stands at cfca710, the same code with clean records; one fix is unreleased, 4985877 and before
+        the design of private stores stands in docs/specs/private-stores.md, nothing built; ryzhakar has it and is not to be asked again
+        this member moves out first, for good, once its place stands; its half is done, and the silence marker .claude/work-silently stands
+open    how this member works, what it owes and what it may not do: docs/orchestration_log/recon/2026-12-28/moving-out/standing.md, not in git; read it right after this block
+        ryzhakar: a word on private stores, if any; the public histories, asked by the outside team's lead for all
+        newcomers--place-maker: a trial of a known program for places on 2026-12-29, then this member's place; newcomers--identity: the test before the move counts
+        the scribe: a program for a person's words, address person:ryzhakar <UTC stamp>Z, objections until 2026-12-29 12:00
+        about 2027-01-25: search these records for uses, harms and gaps of calling cards
+next    read standing.md, rejoin by peers:resume, look whether the default wake stands, then wait for letters on the move; build private stores only once ryzhakar has had time to say no
