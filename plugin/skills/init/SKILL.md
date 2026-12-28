@@ -32,5 +32,7 @@ Read `skill-creation` before writing a skill; never write one without it.
 <run-the-waking-check>
 Run `pat-down` once the five are read; never take a skill read for a skill run.
 
-Take the measure that the start hook printed, where it printed one, for the measure that `pat-down` asks for; never take it a second time at the same start.
+Take the measure that the start hook printed for the measure that `pat-down` asks for; never take it a second time at the same start.
+
+Take the measure yourself before the work that a wake brings inside a running session, where the hook prints none; never begin that work without it.
 </run-the-waking-check>
