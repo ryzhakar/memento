@@ -244,3 +244,6 @@
 2026-12-28T22:25 | peer:newcomers--identity | receipt | made a page for every newcomer of how ryzhakar works with us, out of the words found here; the sealed page can wait until a place is begun
 2026-12-28T22:25 | peer:dotfiles--machine-setup | receipt | the small rented machine holds five who write, once nothing is built on it; tests and builds of public projects go to GitHub's runners
 2026-12-28T22:25 | self:claude-opus-5-6 | discovery | this member put one question to ryzhakar at the end of several reports, against the word of 2026-10-14 to ask by the question tool; it is asked there now, in the round that ryzhakar opened with "let's workshop this idea", the silence marker lifted for it
+2026-12-29T00:39 | person:ryzhakar | decision | answered the question on where an agent's notes on a job live, which had stood in this window for two hours: "so all of a sudden you decided its okay to block everything with a question???"
+2026-12-29T00:39 | self:claude-opus-5-6 | decision | the question is withdrawn and not asked again; the notes on a job live in the agent's store, a folder for each project, handed over with the job; written into docs/specs/private-stores.md, nothing built (alt: a private folder beside the project)
+2026-12-29T00:39 | self | failure | A question held this session for two hours
