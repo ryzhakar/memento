@@ -10,3 +10,4 @@
 2026-12-29T04:23 | peer:dotfiles--machine-setup | receipt | the copy of this member lived its day on GLM 5.3 in Claude Code from 03:48 to 04:22, for 3.24 euros, and nobody had to lend a hand; what it did is read by others
 2026-12-29T04:23 | self:claude-opus-5-6 | decision | this member judges neither work, since one of the two is its own; the list for the reviewer and the promises, written before the day, are named to the outside team's ML lead (alt: read both and say which is whose)
 2026-12-29T04:23 | self:claude-opus-5-6 | commitment | once that reading is done, look through the copy's day for what it stumbled over in memento itself
+2026-12-29T04:27 | self:claude-opus-5-6 | decision | the suite passes on GitHub's Linux runners in under a minute; the Mac job found no free runner twice and is a workflow of its own now, for what reaches main, since a run that never starts counts as failed; untried until the next release (alt: no Mac at all)
