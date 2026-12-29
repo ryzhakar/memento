@@ -18,3 +18,4 @@
 2026-12-29T05:17 | self:claude-opus-5-6 | discovery | from the copies' days: commit called a day's folder no record and sent it to be committed with code, and open took a whole events line for a span's purpose, so a receipt was never a line of its own; both are refused with the way now
 2026-12-29T05:17 | self:claude-opus-5-6 | decision | 0.16.2 goes out now and not as the first piece of work in the new place, since the tool in use hides a loss (alt: wait for the move)
 2026-12-29T05:17 | self | failure | A mend hid the loss that its own help promised to tell
+2026-12-29T05:20 | self:claude-opus-5-6 | receipt | 0.16.2 is released, main and tag at bfb2299, installed for every login; the reported steps, run with the installed release, name the lost file again; the finder has the answer with the choice made

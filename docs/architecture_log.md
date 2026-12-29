@@ -27,3 +27,10 @@ FROM → TO:     A journal line's human actor was `owner`, with git's user name 
 WHY:           Two people can decide on different matters of one project, and the full name from git went into public journals that nobody had asked to carry it.
 INVALIDATES:   Every note that the journal's human actor must be `owner`, that init reads the human's name from git, and that the skill for carrying out a ruling is `owner-ruling`: it is `ruling-execution`. Lines and schemas that say `owner`, `owner:<name>` or `owner-stated` still agree, this project's own among them.
 EVIDENCE:      tests/test_event.py, tests/test_scaffold.py and tests/test_check_port.py; released in v0.15.0.
+
+## 2026-12-29 — A close names the journal files of a new day
+KIND:          runnable
+FROM → TO:     The HEAD line of a close block named a new day's folder alone, and pat-down passed over every journal file of the closed span → the line names each file where the new folder holds nothing but the journal, and pat-down passes over only those that a commit since the close holds.
+WHY:           A failures file lost before its commit was reported by nothing, and on a new day it could not even be missed by name.
+INVALIDATES:   Every pat-down of 0.12.1 to 0.16.1 that showed no gone journal file: it did not look. A close block written before 0.16.2 that names a new day's folder gives one gone line at the next start.
+EVIDENCE:      tests/test_read.py; released in v0.16.2.
