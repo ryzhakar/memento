@@ -6,22 +6,19 @@ on:
     # A push of the journal alone runs nothing.
     paths: [memento/**, tests/**, plugin/**, pyproject.toml, .claude-plugin/**, README.md, .github/workflows/suite.yml]
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      runners: { type: string, required: true }
 permissions:
   contents: read
 concurrency:
-  group: suite-${{ inputs.runners }}-${{ github.ref }}
+  group: suite-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   suite:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.runners || '["ubuntu-latest"]') }}
         python: ["3.12", "3.13"]
-    runs-on: ${{ matrix.runner }}
+    # No Mac: GitHub had none free three times of four on 2026-12-29, and the suite runs on one by hand before each release.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       TZ: Europe/Kyiv
