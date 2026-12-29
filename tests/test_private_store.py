@@ -48,12 +48,12 @@ def project(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def private(tmp_path: Path, project: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def private(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An agent's store, made by memento."""
     for name, value in {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@example.com", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.com"}.items():
         monkeypatch.setenv(name, value)
     path = tmp_path / "store"
-    made = memento(project, None, "store", "init", str(path), "--quiet")
+    made = memento(tmp_path, None, "store", "init", str(path), "--quiet")
     assert (made.exit_code, made.output) == (0, "")
     return path
 
@@ -207,3 +207,45 @@ def test_init_without_a_journal_makes_a_project_that_passes_the_check_and_writes
     assert "history/" not in (root / ".claude/memento-map.md").read_text(encoding="utf-8")
     (root / ".memento-store").write_text(f"{private}\n", encoding="utf-8")
     assert run(root, "events", "open", "the first day").stdout.startswith(f"projects/{root.name}/journal/")
+
+
+TAKEN = "projects/tree/journal"
+
+
+def leave_the_journal(root: Path) -> None:
+    """Take the journal kinds out of a project's schema and map, and retire the folder its written journal stays in."""
+    schema = yaml.safe_load((root / SCHEMA_PATH).read_text(encoding="utf-8"))
+    for kind in JOURNAL_KINDS:
+        del schema["kinds"][kind]
+    schema["kinds"].pop("report", None)
+    del schema["events"]
+    schema["retired"] = [*schema.get("retired", []), {"path": f"{HISTORY}/", "reason": "each agent keeps its own journal now"}]
+    (root / SCHEMA_PATH).write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    map_file = root / ".claude/memento-map.md"
+    map_file.write_text("".join(line for line in map_file.read_text(encoding="utf-8").splitlines(keepends=True) if "{date}" not in line), encoding="utf-8")
+
+
+def test_a_running_project_hands_its_journal_over_and_its_agent_goes_on_where_it_was(record_tree: Path, private: Path) -> None:
+    taken = memento(record_tree, private, "store", "take")
+    assert taken.exit_code == 0, taken.stderr
+    assert taken.stdout.splitlines() == [f"{TAKEN}/2026-09-30/events.md", f"{TAKEN}/2026-09-30/failures.md", f"{TAKEN}/2026-09-30/session.md", f"{TAKEN}/2026-10-01/events.md"]
+    assert (private / f"{TAKEN}/2026-09-30/session.md").read_bytes() == (record_tree / f"{HISTORY}/2026-09-30/session.md").read_bytes()
+    leave_the_journal(record_tree)
+    commit_tree(record_tree, "each agent keeps its own journal")
+    assert memento(record_tree, private, "check").stdout == "records: 0 FAIL, 0 WARN\n"
+    assert memento(record_tree, private, "events", "add", "self", "decision", "going on").stdout.startswith(f"{TAKEN}/2026-10-01/events.md: ")
+    report = memento(record_tree, private, "patdown").stdout
+    assert "\nspan    2026-10-01 open since 2026-10-01T09:00\n" in report and "\nbaseline\n## Close — 2026-09-30T18:00\n" in report
+
+
+def test_a_journal_is_taken_once(record_tree: Path, private: Path) -> None:
+    memento(record_tree, private, "store", "take")
+    assert refused(memento(record_tree, private, "store", "take")) == f"{private}/projects/tree/journal holds a journal already; it is taken once"
+
+
+def test_there_is_nothing_to_take_from_a_project_without_a_journal(project: Path, private: Path) -> None:
+    assert refused(memento(project, private, "store", "take")) == "this project keeps no journal to take"
+
+
+def test_taking_a_journal_needs_a_store(record_tree: Path) -> None:
+    assert refused(memento(record_tree, None, "store", "take")) == "no private store is named; .memento-store or MEMENTO_STORE names one"

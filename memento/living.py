@@ -92,8 +92,8 @@ def check_map(corpus: Corpus) -> Iterator[Finding]:
         if not in_record_space(corpus.schema, path):
             continue
         covered = any(home_pattern(home).fullmatch(path) for home in homes)
-        covered = covered or any(path == product or (product.endswith(DIRECTORY_MARK) and path.startswith(product)) for product in products)
-        if not covered and path not in retired:
+        covered = covered or any(path == listed or (listed.endswith(DIRECTORY_MARK) and path.startswith(listed)) for listed in products + retired)
+        if not covered:
             yield fail(path, "not a record the map lists, a declared product, or a retired path")
 
 
