@@ -224,6 +224,23 @@ def test_a_command_outside_any_repository_is_refused_without_a_traceback(tmp_pat
     assert "Traceback" not in done.stderr.decode()
 
 
+@pytest.mark.parametrize(
+    ("args", "shown"),
+    [(["help"], "\ninit: "), (["help", "--full"], "\nmemento init\n"), (["--help"], "Usage: "), (["init", "--help"], "Usage: "), (["events", "add", "--help"], "Usage: ")],
+)
+def test_help_is_given_outside_any_repository(tmp_path: Path, args: list[str], shown: str) -> None:
+    done = run_program(tmp_path, *args)
+    assert (done.returncode, done.stderr.decode()) == (0, "")
+    assert shown in done.stdout.decode()
+
+
+@pytest.mark.parametrize("args", [["events", "add", "self", "decision", "--", "--help"], ["events", "add", "self", "decision", "help"]])
+def test_a_text_that_speaks_of_help_is_still_refused_outside_any_repository(tmp_path: Path, args: list[str]) -> None:
+    done = run_program(tmp_path, *args)
+    assert done.returncode == 1
+    assert done.stderr.decode().startswith(f"refused: git reads no repository at {tmp_path}: ")
+
+
 def test_a_repository_of_another_user_is_refused_with_gits_own_remedy(tmp_path: Path) -> None:
     git(tmp_path, "init", "-q", "-b", "main")
     done = run_program(tmp_path, "check", GIT_TEST_ASSUME_DIFFERENT_OWNER="1")

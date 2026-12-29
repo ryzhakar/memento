@@ -121,9 +121,18 @@ def model_from_environment() -> str | None:
     return detect_model(os.environ)
 
 
+def asks_for_help(arguments: list[str]) -> bool:
+    """Whether the arguments ask how the tool is used: `help` first, or a --help before any `--`, after which all is text."""
+    options = arguments[: arguments.index("--")] if "--" in arguments else arguments
+    return arguments[:1] == ["help"] or "--help" in options
+
+
 def main() -> None:
     """Run the command against the checkout the working directory sits in, with the wall clock, atomic replacement, every check and git."""
-    if sys.argv[1:] == ["--version"]:
+    arguments = sys.argv[1:]
+    if arguments == ["--version"]:
+        app()
+    if asks_for_help(arguments) and git_exit_status(Path.cwd(), "rev-parse", "--show-toplevel").returncode != 0:
         app()
     root = project_root()
     app(obj=Environment(store=Store(root=root, replace_file=os.replace), now=clock.now, checks=CHECKS, run_git=git_exit_status, model=model_from_environment))
