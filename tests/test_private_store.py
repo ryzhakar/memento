@@ -15,6 +15,7 @@ from memento.git import git_exit_status
 from memento.private import named_store
 from memento.store import Store
 from tests.conftest import FIXED_NOW, HISTORY, KEEPER, SCHEMA_PATH, commit_all, commit_tree, git, record_texts, tree_bytes
+from tests.test_scaffold import fresh_repository, run
 
 DAY = "projects/tree/journal/2026-10-01"
 JOURNAL_KINDS = ("events", "digest", "failure", "scratch")
@@ -185,3 +186,24 @@ def test_the_variable_names_the_store_before_the_file_and_a_worktree_reads_its_m
     git(project, "worktree", "add", "-q", str(tmp_path / "beside"), "-b", "beside")
     assert named_store(project, {}) == named_store(tmp_path / "beside", {}) == Path.home() / "somewhere"
     assert named_store(project, {"MEMENTO_STORE": "/elsewhere"}) == Path("/elsewhere")
+
+
+def test_a_project_keeps_its_folder_in_the_store_wherever_it_is_cloned(project: Path, private: Path, tmp_path: Path) -> None:
+    git(project, "remote", "add", "origin", "git@example.com:somebody/photo-archive.git")
+    git(tmp_path, "clone", "-q", str(project), "another-name")
+    git(tmp_path / "another-name", "remote", "set-url", "origin", "https://example.com/somebody/photo-archive")
+    opened = memento(project, private, "events", "open", "a span").stdout
+    assert opened.startswith("projects/photo-archive/journal/2026-10-01/events.md: ")
+    assert memento(tmp_path / "another-name", private, "events", "tail").stdout == opened.partition(": ")[2]
+
+
+def test_init_without_a_journal_makes_a_project_that_passes_the_check_and_writes_to_a_store(private: Path, tmp_path: Path) -> None:
+    root = fresh_repository(tmp_path)
+    assert run(root, "init", "--no-journal").returncode == 0
+    commit_all(root)
+    assert run(root, "check").stdout == "records: 0 FAIL, 0 WARN\n"
+    schema = (root / SCHEMA_PATH).read_text(encoding="utf-8")
+    assert not any(word in schema for word in ("history/", "recon/", "events:", "digest:"))
+    assert "history/" not in (root / ".claude/memento-map.md").read_text(encoding="utf-8")
+    (root / ".memento-store").write_text(f"{private}\n", encoding="utf-8")
+    assert run(root, "events", "open", "the first day").stdout.startswith(f"projects/{root.name}/journal/")

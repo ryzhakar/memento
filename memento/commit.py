@@ -24,7 +24,7 @@ COMMIT_HELP = (
     "Commit record paths: run every record check, then 'git add' and 'git commit' the named paths alone in the "
     "checkout the command runs in, a linked worktree included (there, journal files of one suffixed span only), with the one-line message "
     "'<commit_type>: <subject>' and no body, the type and the subject's word cap read from the schema's project "
-    "block. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
+    "block. Journal files of a project that keeps none are committed in the private store they lie in, on their own. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
     "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a folder; a path no record kind covers, a scratch path or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
     "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; in a linked worktree, a journal file of the main span, or of several "

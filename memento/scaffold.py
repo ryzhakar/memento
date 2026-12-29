@@ -10,7 +10,7 @@ import yaml
 
 from memento import Refusal, announce, quiet_option, refusals_reported
 from memento.git import git_exit_status, git_output
-from memento.schema import SCHEMA_HOME
+from memento.schema import AGENT_KINDS, SCHEMA_HOME
 
 PLACEHOLDER_RATIFIED_ON = "@@RATIFIED_ON@@"
 PLACEHOLDER_PERSON = "@@PERSON@@"
@@ -91,9 +91,9 @@ def goal_text(name: str, goal: str | None, ground: str | None, evidence: str | N
     return "\n".join([f"### Goal 1 · {name} · {'standing' if evidence is None else 'finite'} · active", "", *fields])
 
 
-def map_stub(name: str) -> str:
-    """The map of a fresh project: one row per non-latent record and one pattern row per latent home."""
-    rows = "".join(f"| {path} | {kind} | {load} | {purpose} |\n" for path, kind, load, purpose in MAP_ROWS)
+def map_stub(name: str, journal: bool) -> str:
+    """The map of a fresh project: one row per non-latent record and one pattern row per latent home, the journal's left out where the project keeps none."""
+    rows = "".join(f"| {path} | {kind} | {load} | {purpose} |\n" for path, kind, load, purpose in MAP_ROWS if journal or kind not in AGENT_KINDS)
     return MAP_STUB_HEAD.format(name=name) + rows
 
 
@@ -121,19 +121,26 @@ def schema_text(person: str | None, ratified_on: str, project: str) -> str:
     return filled + "\n" + project
 
 
+def without_journal(schema: str) -> str:
+    """The scaffold schema for a project whose agents keep their journals in private stores: the journal kinds, their event kinds and what speaks of them left out."""
+    kinds = re.sub(rf"(?m)^  (?:{'|'.join(AGENT_KINDS)}):\n(?:    .*\n|\n(?=    ))*\n?", "", schema)
+    blocks = re.sub(r"(?m)^(?:events|baseline|ratification):.*\n(?:  .*\n)*\n?", "", kinds)
+    return re.sub(r"(?m)^  - history/ holds .*\n| recon/ carries no provenance\.", "", blocks)
+
+
 def shipped_default() -> str:
     """The text of the plugin's `config/default.yaml`: the scaffold schema with neutral values, generated so the two never differ."""
     project = project_block("2000-01-01", "main", [], "", "docs", 9)
     return schema_text(None, "2000-01-01", project)
 
 
-def scaffold(root: Path, name: str, person: str | None, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int, goal: str = NO_GOAL) -> list[str]:
+def scaffold(root: Path, name: str, person: str | None, ratified_on: str, main_branch: str, code_roots: list[str], measured_cli: str, commit_type: str, words: int, goal: str = NO_GOAL, journal: bool = True) -> list[str]:
     """Write the schema and every stub under root, refusing to touch a path that already exists; return the paths written."""
-    project = project_block(ratified_on, main_branch, code_roots, measured_cli, commit_type, words)
+    schema = schema_text(person, ratified_on, project_block(ratified_on, main_branch, code_roots, measured_cli, commit_type, words))
     files = {
-        SCHEMA_HOME: schema_text(person, ratified_on, project),
+        SCHEMA_HOME: schema if journal else without_journal(schema),
         "CLAUDE.md": CHARTER_STUB.format(name=name, goal=goal),
-        ".claude/memento-map.md": map_stub(name),
+        ".claude/memento-map.md": map_stub(name, journal),
         **STUBS,
     }
     present = [path for path in files if (root / path).exists()]
@@ -166,6 +173,7 @@ def init(
     goal: str | None = typer.Option(None, help="The first goal, in the words of the person who decides on it, on one line; written as a quotation."),
     goal_ground: str | None = typer.Option(None, help="Who said it, the day as YYYY-MM-DD, and where the words stand; required with --goal."),
     goal_evidence: str | None = typer.Option(None, help="What shows the goal is reached; makes the goal finite. Without it the goal is standing."),
+    journal: bool = typer.Option(True, "--journal/--no-journal", help="Whether the project keeps the journals of its agents. With --no-journal its schema lists no journal kinds, and each agent writes to a private store of its own: 'memento store init'."),
     quiet: bool = quiet_option(),
 ) -> None:
     """Write a new project's schema and the stub of every record kind, then stop; commit nothing."""
@@ -173,7 +181,7 @@ def init(
         top = Path(git_output(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         branch = git_output(top, "branch", "--show-current").strip() or "main"
         day = ratified_on or (date.today() - timedelta(days=1)).isoformat()
-        written = scaffold(top, name or top.name, person, day, branch, list(code_root), measured_cli, commit_type, words, goal_text(name or top.name, goal, goal_ground, goal_evidence))
+        written = scaffold(top, name or top.name, person, day, branch, list(code_root), measured_cli, commit_type, words, goal_text(name or top.name, goal, goal_ground, goal_evidence), journal)
     announce("\n".join(written), quiet)
     ignored = git_exit_status(top, "check-ignore", "--", *written).stdout.decode().splitlines()
     if ignored:
