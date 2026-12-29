@@ -140,6 +140,14 @@ def test_init_quotes_the_owners_words_as_a_standing_goal_that_passes_the_check(t
     assert "records: 0 FAIL, 0 WARN" in checked.stdout, checked.stdout
 
 
+def test_init_takes_the_address_of_a_persons_word_for_a_goals_ground(tmp_path: Path) -> None:
+    root = fresh_repository(tmp_path)
+    assert run(root, "init", "--goal", GOAL, "--goal-ground", "person:robin 2026-08-04T19:46:12Z").returncode == 0
+    commit_all(root)
+    assert "- ground: person:robin 2026-08-04T19:46:12Z\n" in (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert run(root, "check").stdout.endswith("records: 0 FAIL, 0 WARN\n")
+
+
 def test_a_goal_with_evidence_is_finite_and_passes_the_check(tmp_path: Path) -> None:
     root = fresh_repository(tmp_path)
     assert run(root, "init", "--goal", GOAL, "--goal-ground", GROUND, "--goal-evidence", "a restore of every photo").returncode == 0

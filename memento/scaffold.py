@@ -45,7 +45,7 @@ None stated.
 NO_GOAL = "None stated."
 UNSAID = "none stated"
 NOBODY_NAMED = "The user, the human at the session's keyboard, decides on everything here"
-ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?!\d)")
 STUBS = {
     "docs/ground-truth.md": "# Project Ground Truth\n\nNot yet written: the person who decides on the standing rules authors this file.\n",
     "docs/conventions.md": (

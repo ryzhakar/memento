@@ -237,7 +237,7 @@ def test_a_directory_at_the_home_of_a_file_kind_fails_the_check_instead_of_crash
     assert "FAIL  docs/results.md  memento reads one file at the home of this kind; it is a directory\n" in result.stdout
 
 
-@pytest.mark.parametrize("ground", ["ruling, 2026-08-04", "person:robin, 2026-08-04, typed", "ruled by the user, 2026-08-04", "owner, 2026-08-04"])
+@pytest.mark.parametrize("ground", ["ruling, 2026-08-04", "person:robin, 2026-08-04, typed", "person:robin 2026-08-04T19:46:12Z", "ruled by the user, 2026-08-04", "owner, 2026-08-04"])
 def test_a_ground_stands_on_a_dated_ruling_however_it_names_the_person(record_tree: Path, ground: str) -> None:
     replace_once(record_tree, "docs/conventions.md", "ground  owner ruling 2026-08-04", f"ground  {ground}")
     assert run_memento(record_tree, "check").exit_code == 0
