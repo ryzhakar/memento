@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 import yaml
+from typer import rich_utils
 from typer.testing import CliRunner
 
 from memento import KEEPER_LINE, Environment
@@ -15,6 +16,10 @@ from memento.__main__ import CHECKS, app
 from memento.findings import Check
 from memento.git import git_exit_status
 from memento.store import Store
+
+# No test depends on the machine it runs on: neither on the git settings of its user or system, nor on the colours that typer forces where GITHUB_ACTIONS or FORCE_COLOR is set.
+os.environ.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+rich_utils.FORCE_TERMINAL = None
 
 KEEPER = f"{KEEPER_LINE}\n"
 FIXTURES = Path(__file__).parent / "fixtures"
