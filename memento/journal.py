@@ -12,7 +12,7 @@ import typer
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
 from memento.actor import MODEL_NAME, Actor, Self_, parse_actor
 from memento.clock import minute
-from memento.findings import split_entries
+from memento.findings import normalized, split_entries
 from memento.journal_git import found_head
 from memento.journal_shapes import (
     CHANGE_EVENT,
@@ -35,6 +35,7 @@ from memento.journal_shapes import (
     failure_entry,
     failure_shape,
     failure_unsoundness,
+    parse_event_line,
     state_overrun,
 )
 from memento.journal_spans import (
@@ -42,6 +43,7 @@ from memento.journal_spans import (
     SPAN_MARK_END,
     SPAN_OPENING,
     Span,
+    SpanEvents,
     events_tail,
     lineage_head,
     span_or_file,
@@ -56,9 +58,9 @@ from memento.journal_spans import (
     span_files,
     span_path,
 )
-from memento.private import journal_place, wanted_span
+from memento.private import JournalPlace, journal_place, wanted_span
 from memento.project import history_directory
-from memento.schema import DIGEST_KIND, EVENT_KINDS, EVENTS_KIND, FAILURE_KIND, Schema, event_kinds_of
+from memento.schema import DIGEST_KIND, EVENT_KINDS, EVENTS_KIND, FAILURE_KIND, Schema, agreeing_schema, event_kinds_of, kind_for
 from memento.store import Act, Store, refuse_worktree
 
 
@@ -82,6 +84,13 @@ FAILURES_TITLE = "# {day} — failures\n"
 AFTER_CLOSE_HEADING = "## After the {time} close\n"
 EVENT_KIND_SHAPE = re.compile(r"[a-z][a-z-]*")
 SPAN_VARIABLE = "MEMENTO_SPAN"
+ASKED_KINDS = ("decision", "discovery", FAILURE_EVENT)
+ASKED_LINES = 20
+SHARED_LABEL = "shared"
+NOTHING_SHARED = "none"
+ASKS_WHAT_IS_SHARED = (
+    "what would still be true if somebody else did this work belongs to the project; write it there and name each record that holds it with --shared, or say --shared none:"
+)
 SPAN_HELP = "The span to act on: '<date>', '<date>-<suffix>', or a suffix alone for its newest span. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else the only open span; required while several are open."
 BASELINE_SPAN_HELP = (
     "Read only this span's session record: '<date>', '<date>-<suffix>', or a suffix alone for its newest span. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else every session record; "
@@ -403,7 +412,42 @@ def refuse_multiline_next(next_step: str) -> None:
         raise Refusal("next is one line; the span's close line in the events file carries it")
 
 
-def close_span(environment: Environment, state: str, open_items: str, next_step: str, wanted: Span | None) -> list[tuple[str, str]]:
+def asked_lines(found: SpanEvents) -> list[str]:
+    """The span's lines that may hold something of the project's, the newest of them where they are many, after the command that prints the rest."""
+    lines = [line for line in events_tail(found.text).splitlines() if parse_event_line(line).kind in ASKED_KINDS]
+    left_out = len(lines) - ASKED_LINES
+    earlier = [f"{left_out} earlier: memento events tail --span {found.span.name}"] if left_out > 0 else []
+    return [*earlier, *lines[-ASKED_LINES:]]
+
+
+def shared_clause(environment: Environment, place: JournalPlace, found: SpanEvents, shared: Sequence[str]) -> str:
+    """What the close line says of the project records that hold what the span learned, refused where a private journal has something to ask about and nothing was said."""
+    if not place.private:
+        if shared:
+            raise Refusal("this project keeps its journal itself; --shared is for a journal in a private store")
+        return ""
+    if not shared:
+        asked = asked_lines(found)
+        if asked:
+            raise Refusal(NEWLINE.join([ASKS_WHAT_IS_SHARED, *asked]))
+        return ""
+    if NOTHING_SHARED in shared and len(shared) > 1:
+        raise Refusal(f"--shared {NOTHING_SHARED} stands alone")
+    records = [path if path == NOTHING_SHARED else shared_record(environment.store.root, path) for path in shared]
+    return f"{SPAN_MARK_END} {SHARED_LABEL}{LABEL_MARK} {', '.join(records)}"
+
+
+def shared_record(root: Path, named: str) -> str:
+    """The path of a project record, refused when the project's schema gives it no kind or no file stands there."""
+    path = normalized(named)
+    if kind_for(agreeing_schema(root), path) is None:
+        raise Refusal(f"{path} is no record of this project")
+    if not (root / path).is_file():
+        raise Refusal(f"{path} does not exist")
+    return path
+
+
+def close_span(environment: Environment, state: str, open_items: str, next_step: str, wanted: Span | None, shared: Sequence[str] = ()) -> list[tuple[str, str]]:
     """Append a close block to the open span's session record and its close line to its events file, in one act."""
     place = journal_place(environment)
     root, schema = place.root, place.schema
@@ -413,14 +457,16 @@ def close_span(environment: Environment, state: str, open_items: str, next_step:
     refuse_multiline_next(next_step)
     span = open_span_events(root, schema, wanted).span
     with span_transaction(place.store, schema, span) as act:
-        _span, events_file, events_text = open_span_events(root, schema, span)
+        found = open_span_events(root, schema, span)
+        _span, events_file, events_text = found
+        told = shared_clause(environment, place, found, shared)
         at = environment.now()
         head = found_head(environment.run_git, environment.store.root, None if place.private else history_directory(schema))
         block = construct(CloseBlock, at=at, head=head, state=state, open_items=open_items, next_step=next_step)
         overrun = state_overrun(block, spec["state_max_lines"])
         if overrun is not None:
             raise Refusal(overrun)
-        what = f"{SPAN_CLOSING}{SPAN_MARK_END} {HEAD_LABEL} {head.render()}{SPAN_MARK_END} {NEXT_LABEL}{LABEL_MARK} {next_step}"
+        what = f"{SPAN_CLOSING}{SPAN_MARK_END} {HEAD_LABEL} {head.render()}{told}{SPAN_MARK_END} {NEXT_LABEL}{LABEL_MARK} {next_step}"
         line = construct(EventLine, at=at, actor=Self_(), kind=SPAN_EVENT, what=what)
         refuse_clock_behind(minute(at), events_text)
         session = span_path(schema, DIGEST_KIND, span)
@@ -439,7 +485,8 @@ def close_span(environment: Environment, state: str, open_items: str, next_step:
         "and '<minute> | self | span-event | close; HEAD <head>; next: <next>' to its events file, in one act. HEAD is "
         "'<short sha> (clean)' or '<short sha> (dirty: <paths>)' from git status. A field's lines are separated by "
         "newlines. Reads .claude/memento.yaml, git, the events file and the session record; prints '<path>: <line>' per "
-        "line written. Refuses: a --span or MEMENTO_SPAN off the '<date>[-<suffix>]' shape, naming no events file, or naming a closed span; no open span; "
+        "line written. Where the journal lies in a private store, HEAD is still the project's, and a span with decisions, discoveries or failures is refused with those lines until --shared names the project "
+        "records that hold what the project needs of them, or 'none'; the close line says which. Refuses: a --span or MEMENTO_SPAN off the '<date>[-<suffix>]' shape, naming no events file, or naming a closed span; no open span; "
         "several open spans and neither --span nor MEMENTO_SPAN; a HEAD naming no commit; a state over the schema's state_max_lines (3); an empty field; a field line "
         "starting with a blank; a next of more than one line; a changed path whose name holds ', '; a clock behind the "
         "events file's last line; the main span in a linked worktree (a suffixed span closes there); "
@@ -452,12 +499,13 @@ def close(
     state: str = typer.Argument(..., help="Where the work stands, at most three lines."),
     open: str = typer.Argument(..., help="Waits, tripwires and delegations left open, or 'none'."),
     next: str = typer.Argument(..., help="The first step of the next span, one line."),
+    shared: list[str] = typer.Option([], help="For a journal in a private store: a project record that now holds what this span learned of the project; repeat for several, or say 'none'."),
     span: str | None = span_option(),
     quiet: bool = quiet_option(),
 ) -> None:
     """Close a span with its close block and close line."""
     with refusals_reported():
-        written = close_span(ctx.obj, state, open, next, wanted_span(span, ctx.obj))
+        written = close_span(ctx.obj, state, open, next, wanted_span(span, ctx.obj), shared)
     announce(NEWLINE.join(line for path, text in written for line in written_lines(path, text)), quiet)
 
 

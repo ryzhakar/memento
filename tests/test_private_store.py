@@ -91,11 +91,11 @@ def test_the_journal_goes_to_the_store_and_the_project_stays_as_it_was(project: 
     assert memento(project, private, "events", "add", "self", "decision", "keep the verbs").exit_code == 0
     assert memento(project, private, "failure", "add", "It broke", "One.", "Two.", "Three.").exit_code == 0
     assert memento(project, private, "digest", "add", "A paragraph.").exit_code == 0
-    assert memento(project, private, "digest", "close", "s", "o", "n").exit_code == 0
+    assert memento(project, private, "digest", "close", "s", "o", "n", "--shared", "none").exit_code == 0
     assert tree_bytes(project) == before
     assert git(project, "status", "--porcelain") == ""
     assert sorted(path.name for path in (private / DAY).iterdir()) == ["events.md", "failures.md", "session.md"]
-    assert memento(project, private, "events", "tail").stdout.endswith("(clean); next: n\n")
+    assert memento(project, private, "events", "tail").stdout.endswith("(clean); shared: none; next: n\n")
 
 
 def test_a_close_names_the_projects_head_and_not_the_stores(project: Path, private: Path) -> None:
@@ -249,3 +249,54 @@ def test_there_is_nothing_to_take_from_a_project_without_a_journal(project: Path
 
 def test_taking_a_journal_needs_a_store(record_tree: Path) -> None:
     assert refused(memento(record_tree, None, "store", "take")) == "no private store is named; .memento-store or MEMENTO_STORE names one"
+
+
+def test_a_close_in_a_store_asks_what_belongs_to_the_project(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    memento(project, private, "events", "add", "self", "decision", "keep the verbs")
+    memento(project, private, "events", "add", "self", "commitment", "answer by noon")
+    before = tree_bytes(private)
+    assert refused(memento(project, private, "digest", "close", "s", "o", "n")) == (
+        "what would still be true if somebody else did this work belongs to the project; write it there and name each record that holds it with --shared, or say --shared none:\n"
+        "2026-10-01T10:30 | self | decision | keep the verbs"
+    )
+    assert tree_bytes(private) == before
+
+
+def test_a_close_says_which_project_records_hold_what_was_learned(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    memento(project, private, "events", "add", "self", "discovery", "it slices twice")
+    closed = memento(project, private, "digest", "close", "s", "o", "n", "--shared", "docs/capabilities.md", "--shared", "docs/conventions.md")
+    assert closed.exit_code == 0, closed.stderr
+    assert "(clean); shared: docs/capabilities.md, docs/conventions.md; next: n\n" in memento(project, private, "events", "tail").stdout
+
+
+def test_a_close_with_nothing_for_the_project_says_none(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    memento(project, private, "failure", "add", "I spoke too soon", "One.", "Two.", "Three.")
+    assert memento(project, private, "digest", "close", "s", "o", "n", "--shared", "none").exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("shared", "message"),
+    [
+        (("notes.txt",), "notes.txt is no record of this project"),
+        (("docs/specs/gone.md",), "docs/specs/gone.md does not exist"),
+        (("none", "docs/capabilities.md"), "--shared none stands alone"),
+    ],
+)
+def test_a_close_refuses_what_does_not_name_a_project_record(project: Path, private: Path, shared: tuple[str, ...], message: str) -> None:
+    memento(project, private, "events", "open", "a span")
+    assert refused(memento(project, private, "digest", "close", "s", "o", "n", *(word for path in shared for word in ("--shared", path)))) == message
+
+
+def test_a_long_span_is_asked_about_by_its_newest_lines(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    memento(project, private, "events", "add", "--stdin", stdin="".join(f"self | decision | number {number}\n" for number in range(25)))
+    lines = refused(memento(project, private, "digest", "close", "s", "o", "n")).splitlines()
+    assert lines[1] == "5 earlier: memento events tail --span 2026-10-01"
+    assert [line.rpartition(" ")[2] for line in lines[2:]] == [str(number) for number in range(5, 25)]
+
+
+def test_a_project_that_keeps_its_journal_is_not_asked(record_tree: Path) -> None:
+    assert refused(memento(record_tree, None, "digest", "close", "s", "o", "n", "--shared", "none")) == "this project keeps its journal itself; --shared is for a journal in a private store"
