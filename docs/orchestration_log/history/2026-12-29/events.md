@@ -19,3 +19,4 @@
 2026-12-29T05:17 | self:claude-opus-5-6 | decision | 0.16.2 goes out now and not as the first piece of work in the new place, since the tool in use hides a loss (alt: wait for the move)
 2026-12-29T05:17 | self | failure | A mend hid the loss that its own help promised to tell
 2026-12-29T05:20 | self:claude-opus-5-6 | receipt | 0.16.2 is released, main and tag at bfb2299, installed for every login; the reported steps, run with the installed release, name the lost file again; the finder has the answer with the choice made
+2026-12-29T05:49 | self:claude-opus-5-6 | decision | no Mac at GitHub: three of four Mac jobs never found a runner and stood as failed; the suite runs on a Mac by hand before each release, which no longer happens by itself once this member has moved to Linux (alt: keep it and pass over its failures)
