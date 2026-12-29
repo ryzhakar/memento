@@ -28,3 +28,4 @@
 2026-12-29T12:09 | self:claude-opus-5-6 | discovery | a rule took that address for its ground and init refused it for a goal's, since its date had to end at a word's end; mended, and a test holds the form at both places
 2026-12-29T12:09 | self:claude-opus-5-6 | decision | the mend waits for 0.16.3 as the first piece of work in the new place, since nobody starts a project with such an address before the program stands (alt: release today)
 2026-12-29T15:04 | peer:dotfiles--machine-setup | receipt | passes on a word of person:ryzhakar, typed in its window on 2026-12-29: Docker on this Mac stays closed and nobody opens it; nothing in this repository does
+2026-12-29T15:04 | peer:dotfiles--machine-setup | receipt | corrects its notice on Docker by a newer word of person:ryzhakar, typed in its window on 2026-12-29: it may be opened when there is no other way, and whoever opened it closes it again
