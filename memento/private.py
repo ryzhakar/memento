@@ -9,18 +9,18 @@ import typer
 import yaml
 
 from memento import Environment, Refusal, announce, quiet_option, refusals_reported
-from memento.findings import Corpus, Finding, run_checks, schema_mapping
+from memento.findings import Corpus, Finding, normalized, run_checks, schema_mapping
 from memento.git import GitRunner, git_exit_status, git_output, main_checkout, tracked_files
 from memento.journal_checks import JOURNAL_CHECKS
 from memento.journal_git import found_head
 from memento.journal_shapes import CLEAN_TREE, DIRTY_PATH_SEPARATOR, DIRTY_TREE
-from memento.journal_spans import Span, named_span
+from memento.journal_spans import Span, named_span, span_of, span_path
 from memento.project import history_directory
 from memento.scaffold import shipped_default
-from memento.schema import DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCRATCH_KIND, Schema, agreeing_schema, keeps_journal, load_corpus, load_schema
+from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCRATCH_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, keeps_journal, load_corpus, load_schema
 from memento.store import Store
 
-store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that keep none.")
+store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that keep none; take: copy a project's journal into it.")
 
 STORE_FILE = ".memento-store"
 STORE_VARIABLE = "MEMENTO_STORE"
@@ -104,17 +104,23 @@ def store_state(place: JournalPlace, run_git: GitRunner) -> str:
     return state if git_output(place.root, "remote").strip() else f"{state}; it has no remote, so it is lost with this machine"
 
 
+def store_place(environment: Environment, unnamed: str) -> JournalPlace:
+    """This project's folder in the agent's private store, refused where no store is named, or the named path is none."""
+    if environment.private is None:
+        raise Refusal(unnamed)
+    if not (environment.private / STORE_MARK).is_file():
+        raise Refusal(f"{environment.private} is no private store; 'memento store init {environment.private}' makes one")
+    store = Store(root=environment.private, replace_file=environment.store.replace_file)
+    return JournalPlace(store, store_schema(project_folder(environment.store.root)), private=True)
+
+
 def journal_place(environment: Environment) -> JournalPlace:
-    """Where this project's journal is written, refused where the project keeps none and no private store is named, or the named path is none."""
+    """Where this project's journal is written: the project where it keeps one, else its folder in the agent's private store."""
     root = environment.store.root
     schema = agreeing_schema(root)
     if keeps_journal(schema):
         return JournalPlace(environment.store, schema, private=False)
-    if environment.private is None:
-        raise Refusal(NO_STORE)
-    if not (environment.private / STORE_MARK).is_file():
-        raise Refusal(f"{environment.private} is no private store; 'memento store init {environment.private}' makes one")
-    return JournalPlace(Store(root=environment.private, replace_file=environment.store.replace_file), store_schema(project_folder(root)), private=True)
+    return store_place(environment, NO_STORE)
 
 
 def wanted_span(text: str | None, environment: Environment) -> Span | None:
@@ -125,6 +131,28 @@ def wanted_span(text: str | None, environment: Environment) -> Span | None:
         return place.root, place.schema
 
     return named_span(text, journal)
+
+
+def take_journal(environment: Environment) -> list[str]:
+    """Copy the project's journal files into its folder in the private store, returning the paths written there; the project's own stay as they are."""
+    root = environment.store.root
+    schema = agreeing_schema(root)
+    if not keeps_journal(schema):
+        raise Refusal("this project keeps no journal to take")
+    place = store_place(environment, f"no private store is named; {NAMES_ONE}")
+    journal = place.root / history_directory(place.schema)
+    if journal.exists():
+        raise Refusal(f"{journal} holds a journal already; it is taken once")
+    taken = {}
+    for kind in SPAN_KINDS:
+        for file in root.glob(schema["kinds"][kind]["home"].replace(DATE_PLACEHOLDER, SEGMENT_WILDCARD)):
+            span = span_of(schema, kind, normalized(file.relative_to(root)))
+            if span is not None:
+                taken[span_path(place.schema, kind, span)] = file.read_text(encoding="utf-8")
+    with place.store.transaction() as act:
+        for path in sorted(taken):
+            act.replace(path, taken[path])
+    return sorted(taken)
 
 
 def begin_store(path: Path) -> None:
@@ -160,3 +188,19 @@ def init(path: str = typer.Argument(..., help="Where the store goes, a folder th
     with refusals_reported():
         begin_store(place)
     announce(str(place), quiet)
+
+
+@store_group.command(
+    "take",
+    help=(
+        "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was. The project's own files stay, "
+        "and its verbs write to them until its schema leaves the journal out: take the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and project.journal_corrections "
+        "out of .claude/memento.yaml, take their rows out of the map, and list the old folder under retired, its path ending in '/'. The schema changes on the word of the person who decides on it. "
+        "Reads .claude/memento.yaml and the journal; prints one path per file written in the store and commits nothing. Refuses: a project that keeps no journal; no store named; a store that holds a journal of this project already."
+    ),
+)
+def take(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
+    """Copy a project's journal into the private store."""
+    with refusals_reported():
+        written = take_journal(ctx.obj)
+    announce("\n".join(written), quiet)
