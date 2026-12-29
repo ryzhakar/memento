@@ -276,10 +276,18 @@ def refuse_open_span(span: Span, events_text: str) -> None:
         raise Refusal(f"span {span.name} is open since {since}; resume it or close it")
 
 
+def refuse_events_line(schema: Schema, what: str) -> None:
+    """Refuse a span's purpose that is an events line, which would stand in the opening line and never be a line of its own."""
+    fields = what.split(EVENT_FIELD_SEPARATOR, STDIN_FIELD_COUNT - 1)
+    if len(fields) == STDIN_FIELD_COUNT and fields[1] in event_kinds_of(schema):
+        raise Refusal("what is an events line; open the span with its purpose alone, then give the line to 'memento events add'")
+
+
 def open_span(environment: Environment, what: str, suffix: str | None) -> tuple[str, str]:
     """Append a span-opening line to today's events file of the main span, or of the suffixed one beside it, returning the file's path and the line."""
     root = environment.store.root
     schema = agreeing_schema(root)
+    refuse_events_line(schema, what)
     today = construct(Span, day=environment.now().date().isoformat(), suffix=suffix)
     with span_transaction(environment.store, schema, today) as act:
         line = construct(EventLine, at=environment.now(), actor=Self_(), kind=SPAN_EVENT, what=f"{SPAN_OPENING}{SPAN_MARK_END} {what}".rstrip())
@@ -299,7 +307,7 @@ def open_span(environment: Environment, what: str, suffix: str | None) -> tuple[
         "(the events home, <today>/events.md; with --suffix <s>, <today>/events-<s>.md, a parallel span beside the main one), "
         "created with its directory when absent, stamped by the clock. "
         "Reads .claude/memento.yaml and the newest events file of that suffix; prints '<events file>: <line>'. Refuses: the newest span "
-        "of that suffix still open; a suffix that is not lowercase letters and digits joined by single hyphens; a what that is not one line; "
+        "of that suffix still open; a suffix that is not lowercase letters and digits joined by single hyphens; a what that is not one line, or is an '<actor> | <kind> | <what>' line; "
         "a clock behind that events file's last line; the main span in a linked worktree (a suffixed span opens there); "
         "an events file whose working copy edits a line HEAD holds; a schema whose structure memento does not know."
     ),

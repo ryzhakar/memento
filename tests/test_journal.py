@@ -66,6 +66,13 @@ def test_opening_a_span_with_a_what_of_two_lines_is_refused(record_tree: Path) -
     assert_refused_landing_nothing(record_tree, "what is one line; it carries a line break", "events", "open", "first\nsecond")
 
 
+def test_open_refuses_an_events_line_in_place_of_a_purpose(record_tree: Path) -> None:
+    run_memento(record_tree, "digest", "close", "s", "o", "n")
+    message = "what is an events line; open the span with its purpose alone, then give the line to 'memento events add'"
+    assert_refused_landing_nothing(record_tree, message, "events", "open", "self | receipt | an answer went out")
+    assert run_memento(record_tree, "events", "open", "sort a | b | c").exit_code == 0
+
+
 def test_opening_a_span_with_a_clock_behind_the_newest_events_file_is_refused(record_tree: Path) -> None:
     close_open_span(record_tree)
     message = "the clock reads 2026-10-01T17:59, before the events file's last line at 2026-10-01T18:00; on a machine in another time zone, set TZ to the zone the journal is written in"

@@ -23,7 +23,7 @@ COMMIT_HELP = (
     "checkout the command runs in, a linked worktree included (there, journal files of one suffixed span only), with the one-line message "
     "'<commit_type>: <subject>' and no body, the type and the subject's word cap read from the schema's project "
     "block. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
-    "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a path no record kind covers, a scratch path or a product path; a record of a kind no "
+    "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a folder; a path no record kind covers, a scratch path or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
     "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; in a linked worktree, a journal file of the main span, or of several "
     "spans; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
@@ -82,8 +82,10 @@ def refuse_paths_outside_span(schema: Schema, span: Span | None, records: list[s
             raise Refusal(f"{path} is outside span {span.name}'s own files: {', '.join(sorted(own_files))}")
 
 
-def refuse_unwritten_path(schema: Schema, path: str) -> None:
-    """Refuse a path no memento verb writes: no record at all, scratch, or a kind closed to every verb."""
+def refuse_unwritten_path(root: Path, schema: Schema, path: str) -> None:
+    """Refuse a path no memento verb writes: a folder, no record at all, scratch, or a kind closed to every verb."""
+    if (root / path).is_dir():
+        raise Refusal(f"{path} is a folder; name each file in it")
     kind = kind_for(schema, path)
     if kind is None or kind == OUTSIDE_MEMENTO_KIND:
         raise Refusal(f"{path} is not a record; commit it with its code")
@@ -144,7 +146,7 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
     refuse_paths_outside_span(schema, span, records)
     with record_lock(root):
         for path in records:
-            refuse_unwritten_path(schema, path)
+            refuse_unwritten_path(root, schema, path)
             refuse_unchanged_path(root, path)
         elsewhere = refuse_failing_records(environment, schema, records)
         if fold:

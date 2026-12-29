@@ -55,6 +55,11 @@ def test_a_path_that_is_no_record_is_refused(committing_tree: Path, path: str) -
     assert_commit_refused(committing_tree, f"{path} is not a record; commit it with its code", "subject", OPEN_EVENTS_FILE, path)
 
 
+def test_a_folder_of_records_is_refused_as_a_folder(committing_tree: Path) -> None:
+    day = OPEN_EVENTS_FILE.rpartition("/")[0]
+    assert_commit_refused(committing_tree, f"{day} is a folder; name each file in it", "subject", f"{day}/")
+
+
 def test_a_record_of_a_kind_no_verb_writes_is_refused(committing_tree: Path) -> None:
     replace_once(committing_tree, "docs/label-data-defects.md", "# label_defects\n", "# label_defects, edited\n")
     message = "docs/label-data-defects.md is a label_defects record, which no memento verb writes"
