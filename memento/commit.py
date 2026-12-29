@@ -8,12 +8,14 @@ import typer
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
-from memento.findings import FAIL, Corpus, Finding, normalized, run_checks
+from memento.findings import FAIL, Check, Corpus, Finding, normalized, run_checks
 from memento.git import git_exit_status, git_output, tracks
+from memento.journal_checks import JOURNAL_CHECKS
 from memento.journal_shapes import visible_single_line
-from memento.journal_spans import Span, named_span, span_files, span_of, span_or_file
+from memento.journal_spans import Span, span_files, span_of, span_or_file
+from memento.private import JournalPlace, private_journal, wanted_span
 from memento.project import Project, project_of
-from memento.schema import SPAN_KINDS, Schema, agreeing_schema, kind_for, load_corpus
+from memento.schema import SPAN_KINDS, Schema, agreeing_schema, kind_for
 from memento.store import record_lock, refuse_worktree
 
 KINDS_NO_VERB_WRITES = ("label_audit", "label_defects", "report")
@@ -110,12 +112,23 @@ def told(failures: list[Finding]) -> str:
     return f"{len(failures)} {FAIL}, first {failures[0].where}: {failures[0].message}; 'memento check' lists them"
 
 
-def refuse_failing_records(environment: Environment, schema: Schema, records: list[str]) -> list[Finding]:
+def place_of(environment: Environment, records: list[str]) -> JournalPlace:
+    """The repository these paths are committed in: the private store when they are its journal files, else the project; refused when some are and some are not."""
+    private = private_journal(environment)
+    in_store = [path for path in records if private is not None and kind_for(private.schema, path) in SPAN_KINDS]
+    if private is None or not in_store:
+        return JournalPlace(environment.store, agreeing_schema(environment.store.root), private=False)
+    if len(in_store) < len(records):
+        raise Refusal("journal files lie in the private store and the other records in the project; commit each on their own")
+    return private
+
+
+def refuse_failing_records(place: JournalPlace, checks: tuple[Check, ...], records: list[str]) -> list[Finding]:
     """Refuse while any record check fails, the named paths counted as committed; journal files named alone wait for no other file, so the failures elsewhere are returned."""
-    findings = run_checks(as_committed(load_corpus(environment.store.root), records), environment.checks)
+    findings = run_checks(as_committed(place.corpus(), records), checks)
     failures = [finding for finding in findings if finding.level == FAIL]
     elsewhere = []
-    if all(kind_for(schema, path) in SPAN_KINDS for path in records):
+    if all(kind_for(place.schema, path) in SPAN_KINDS for path in records):
         elsewhere = [finding for finding in failures if finding.where.partition(":")[0] not in records]
     own = [finding for finding in failures if finding not in elsewhere]
     if own:
@@ -135,12 +148,12 @@ def refuse_unfoldable_head(root: Path, records: list[str]) -> None:
 
 def commit_records(environment: Environment, subject: str, paths: list[str], span: Span | None, fold: bool = False) -> tuple[str, str, list[str], list[Finding]]:
     """Commit the named record paths alone under '<commit_type>: <subject>' once the check lets them, returning the commit's short sha, its message, the paths and the failures of other records; a named span keeps out another span's journal files."""
-    root = environment.store.root
     message = construct(CommitMessage, subject=subject)
-    schema = agreeing_schema(root)
+    records = [normalized(path) for path in paths]
+    place = place_of(environment, records)
+    root, schema = place.root, place.schema
     project = project_of(schema)
     refuse_long_subject(subject, project)
-    records = [normalized(path) for path in paths]
     span = span or span_of_records(schema, records)
     refuse_main_journal_in_worktree(root, schema, span, records)
     refuse_paths_outside_span(schema, span, records)
@@ -148,7 +161,7 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
         for path in records:
             refuse_unwritten_path(root, schema, path)
             refuse_unchanged_path(root, path)
-        elsewhere = refuse_failing_records(environment, schema, records)
+        elsewhere = refuse_failing_records(place, JOURNAL_CHECKS if place.private else environment.checks, records)
         if fold:
             refuse_unfoldable_head(root, records)
         unstaged = [path for path in records if (root / path).exists() or tracks(root, path)]
@@ -172,7 +185,7 @@ def commit(
 ) -> None:
     """Commit the named record paths after a green check."""
     with refusals_reported():
-        sha, message, records, elsewhere = commit_records(ctx.obj, subject, paths, named_span(span, ctx.obj.store.root), fold)
+        sha, message, records, elsewhere = commit_records(ctx.obj, subject, paths, wanted_span(span, ctx.obj), fold)
     announce("\n".join([f"{sha} {message}", *records]), quiet)
     if elsewhere:
         typer.echo(f"committed, though other records hold {told(elsewhere)}", err=True)

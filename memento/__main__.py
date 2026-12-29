@@ -8,8 +8,8 @@ from pathlib import Path
 
 import typer
 
-from memento import REFUSED_EXIT_CODE, Environment, Refusal, baseline, changelog, clock, commit, journal, journal_checks, living, measure, pointers, read, refusals_reported, scaffold, schema, tree_help
-from memento.findings import FAIL, Check, run_checks
+from memento import REFUSED_EXIT_CODE, Environment, Refusal, baseline, changelog, clock, commit, journal, journal_checks, living, measure, pointers, private, read, refusals_reported, scaffold, schema, tree_help
+from memento.findings import FAIL, Check
 from memento.git import git_exit_status
 from memento.measure.check import check_measurement_log
 from memento.schema import load_corpus
@@ -61,6 +61,7 @@ CHECKS: tuple[Check, ...] = (
 app = typer.Typer(name="memento", no_args_is_help=True, add_completion=False)
 for group_name, group in KIND_GROUPS.items():
     app.add_typer(group, name=group_name)
+app.add_typer(private.store_group, name="store")
 app.command("commit", help=commit.COMMIT_HELP)(commit.commit)
 app.command("patdown", help=read.PATDOWN_HELP)(read.patdown)
 app.command("init", help=scaffold.INIT_HELP)(scaffold.init)
@@ -99,7 +100,7 @@ def check(ctx: typer.Context) -> None:
     environment: Environment = ctx.obj
     with refusals_reported():
         refuse_unborn_repository(environment.store.root)
-        findings = run_checks(load_corpus(environment.store.root), environment.checks)
+        findings = private.all_findings(environment, load_corpus(environment.store.root))
     for finding in findings:
         typer.echo(f"{finding.level}  {finding.where}  {finding.message}")
     failures = sum(finding.level == FAIL for finding in findings)
@@ -126,7 +127,7 @@ def main() -> None:
     if sys.argv[1:] == ["--version"]:
         app()
     root = project_root()
-    app(obj=Environment(store=Store(root=root, replace_file=os.replace), now=clock.now, checks=CHECKS, run_git=git_exit_status, model=model_from_environment))
+    app(obj=Environment(store=Store(root=root, replace_file=os.replace), now=clock.now, checks=CHECKS, run_git=git_exit_status, model=model_from_environment, private=private.named_store(root, os.environ)))
 
 
 if __name__ == "__main__":

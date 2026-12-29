@@ -1,12 +1,13 @@
 """The journal's record checks: each record's shape, the files that must agree, and the history that is only ever appended."""
 
 from collections.abc import Iterator
+from functools import wraps
 from pathlib import PurePosixPath
 
 from memento import Refusal
 from memento.actor import Owner, Person, User, parse_actor
 from memento.clock import minute
-from memento.findings import Corpus, Finding, fail, split_entries
+from memento.findings import Check, Corpus, Finding, fail, split_entries
 from memento.git import is_ancestor
 from memento.journal_git import HistoryStart, history_start, lines_removed_since
 from memento.journal_shapes import (
@@ -38,7 +39,7 @@ from memento.journal_spans import (
     span_path,
 )
 from memento.project import JournalCorrection, history_glob, project_of
-from memento.schema import DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCHEMA_HOME, event_kinds_of, kind_for
+from memento.schema import DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCHEMA_HOME, event_kinds_of, keeps_journal, kind_for
 
 
 SHORT_SHA_WIDTH = 8
@@ -56,6 +57,17 @@ def written_after_ratification(corpus: Corpus, pattern: str) -> list[str]:
     return [path for path in corpus.glob(f"{history_glob(corpus.schema)}/{pattern}") if PurePosixPath(path).parent.name > ratified_on]
 
 
+def of_a_kept_journal(check: Check) -> Check:
+    """The check, silent over a project that keeps no journal."""
+
+    @wraps(check)
+    def guarded(corpus: Corpus) -> Iterator[Finding]:
+        return check(corpus) if keeps_journal(corpus.schema) else iter(())
+
+    return guarded
+
+
+@of_a_kept_journal
 def check_event_lines(corpus: Corpus) -> Iterator[Finding]:
     """Fail events files misdated at their first line, lines off the events shape, and time running backwards."""
     declared_kinds = {*event_kinds_of(corpus.schema), *ROUTED_EVENT_KINDS}
@@ -96,6 +108,7 @@ def close_block_findings(corpus: Corpus, path: str) -> Iterator[Finding]:
             yield fail(where, overrun)
 
 
+@of_a_kept_journal
 def check_close_blocks(corpus: Corpus) -> Iterator[Finding]:
     """Fail a schema whose close labels differ from CloseBlock's or whose close label width cannot hold them, and close blocks breaking the close shape in every session record written after ratification."""
     for disagreement in (close_labels_disagreement(corpus.schema), close_label_width_shortfall(corpus.schema)):
@@ -111,6 +124,7 @@ def unpointed_titles(titles: list[str], events_text: str) -> list[str]:
     return [title for title in titles if not any(title in what for what in pointed)]
 
 
+@of_a_kept_journal
 def check_failures(corpus: Corpus) -> Iterator[Finding]:
     """Fail a schema whose failure labels cannot open a paragraph, entries off the failure shape, and failure files outnumbering their events file's failure lines."""
     unsound = failure_unsoundness(corpus.schema)
@@ -137,6 +151,7 @@ def check_failures(corpus: Corpus) -> Iterator[Finding]:
             yield fail(path, f"{len(entries)} entries but {pointers} failure lines in {events_file}{named}")
 
 
+@of_a_kept_journal
 def check_spans_closed_in_digest(corpus: Corpus) -> Iterator[Finding]:
     """Fail events files recording more span closes than their session record holds close blocks."""
     for events_file in written_after_ratification(corpus, "events*.md"):
@@ -150,6 +165,7 @@ def check_spans_closed_in_digest(corpus: Corpus) -> Iterator[Finding]:
             yield fail(events_file, f"{closes} span closes but {blocks} close blocks in {digest}")
 
 
+@of_a_kept_journal
 def check_span_file_names(corpus: Corpus) -> Iterator[Finding]:
     """Fail events, session and failures files written after ratification whose names carry no valid span."""
     for kind, pattern in SPAN_FILE_PATTERNS:
@@ -164,7 +180,8 @@ def check_journal_history(corpus: Corpus) -> Iterator[Finding]:
     if start is None:
         return
     yield from removed_line_findings(corpus, start)
-    yield from alternation_findings(corpus, start)
+    if keeps_journal(corpus.schema):
+        yield from alternation_findings(corpus, start)
 
 
 def removed_line_findings(corpus: Corpus, start: HistoryStart) -> Iterator[Finding]:
@@ -221,3 +238,6 @@ def check_journal_corrections(corpus: Corpus) -> Iterator[Finding]:
         problem = ruling_problem(corpus, correction)
         if problem is not None:
             yield fail(SCHEMA_HOME, f"journal correction {correction.commit}: {problem}")
+
+
+JOURNAL_CHECKS: tuple[Check, ...] = (check_event_lines, check_close_blocks, check_failures, check_spans_closed_in_digest, check_span_file_names, check_journal_history)

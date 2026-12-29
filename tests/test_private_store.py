@@ -1,0 +1,187 @@
+"""A project that lists no journal kinds: its agent's journal goes to the agent's own store."""
+
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from typer.testing import CliRunner
+
+from memento import Environment
+from memento.__main__ import CHECKS, app
+from memento.git import git_exit_status
+from memento.private import named_store
+from memento.store import Store
+from tests.conftest import FIXED_NOW, HISTORY, KEEPER, SCHEMA_PATH, commit_all, commit_tree, git, record_texts, tree_bytes
+
+DAY = "projects/tree/journal/2026-10-01"
+JOURNAL_KINDS = ("events", "digest", "failure", "scratch")
+LATER = datetime.fromisoformat("2026-10-01T19:00:00+02:00")
+
+
+def memento(root: Path, private: Path | None, *args: str, now: datetime = FIXED_NOW, stdin: str | None = None) -> Any:
+    """Invoke the CLI on a project, its agent's store named or not."""
+    environment = Environment(store=Store(root=root, replace_file=os.replace), now=lambda: now, checks=CHECKS, run_git=git_exit_status, private=private)
+    return CliRunner().invoke(app, list(args), obj=environment, input=stdin)
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """A valid project whose schema lists no journal kinds, committed in a repository of its own."""
+    from tests.conftest import fixture_schema  # noqa: PLC0415 -- the fixture edits its own copy
+
+    schema = fixture_schema()
+    for kind in JOURNAL_KINDS:
+        del schema["kinds"][kind]
+    del schema["events"]
+    root = tmp_path / "tree"
+    for path, text in record_texts(schema).items():
+        if not path.startswith(HISTORY):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text, encoding="utf-8")
+    git(root, "init", "-q", "-b", "main")
+    commit_all(root)
+    return root
+
+
+@pytest.fixture
+def private(tmp_path: Path, project: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An agent's store, made by memento."""
+    for name, value in {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@example.com", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.com"}.items():
+        monkeypatch.setenv(name, value)
+    path = tmp_path / "store"
+    made = memento(project, None, "store", "init", str(path), "--quiet")
+    assert (made.exit_code, made.output) == (0, "")
+    return path
+
+
+def refused(result: Any) -> str:
+    """The message of a refusal, asserted to be one."""
+    assert (result.exit_code, result.stdout) == (1, ""), result.output
+    return result.stderr.removeprefix("refused: ").removesuffix(f"\n{KEEPER}")
+
+
+def test_a_project_that_lists_no_journal_kinds_passes_the_check(project: Path) -> None:
+    result = memento(project, None, "check")
+    assert (result.exit_code, result.stdout) == (0, "records: 0 FAIL, 0 WARN\n")
+
+
+def test_a_project_that_lists_some_journal_kinds_is_told_which_it_lacks(project: Path) -> None:
+    schema = yaml.safe_load((project / SCHEMA_PATH).read_text(encoding="utf-8"))
+    schema["kinds"]["events"] = {"home": f"{HISTORY}/{{date}}/events*.md", "tier": "journal", "load": "start", "verification": "witnessed"}
+    (project / SCHEMA_PATH).write_text(yaml.safe_dump(schema, sort_keys=False), encoding="utf-8")
+    assert "schema omits the kinds memento is built on: ['digest', 'failure', 'scratch']" in refused(memento(project, None, "events", "tail"))
+
+
+def test_a_journal_verb_without_a_named_store_is_refused_with_the_way(project: Path) -> None:
+    message = "this project keeps no journal, and no private store is named; write its path into .memento-store at the top of the checkout, or into MEMENTO_STORE"
+    assert refused(memento(project, None, "events", "open", "a span")) == message
+
+
+def test_a_named_path_that_is_no_store_is_refused(project: Path, tmp_path: Path) -> None:
+    assert refused(memento(project, tmp_path, "events", "open", "a span")) == f"{tmp_path} is no private store; 'memento store init {tmp_path}' makes one"
+
+
+def test_the_journal_goes_to_the_store_and_the_project_stays_as_it_was(project: Path, private: Path) -> None:
+    before = tree_bytes(project)
+    assert memento(project, private, "events", "open", "a span").stdout == f"{DAY}/events.md: 2026-10-01T10:30 | self | span-event | open; a span\n"
+    assert memento(project, private, "events", "add", "self", "decision", "keep the verbs").exit_code == 0
+    assert memento(project, private, "failure", "add", "It broke", "One.", "Two.", "Three.").exit_code == 0
+    assert memento(project, private, "digest", "add", "A paragraph.").exit_code == 0
+    assert memento(project, private, "digest", "close", "s", "o", "n").exit_code == 0
+    assert tree_bytes(project) == before
+    assert git(project, "status", "--porcelain") == ""
+    assert sorted(path.name for path in (private / DAY).iterdir()) == ["events.md", "failures.md", "session.md"]
+    assert memento(project, private, "events", "tail").stdout.endswith("(clean); next: n\n")
+
+
+def test_a_close_names_the_projects_head_and_not_the_stores(project: Path, private: Path) -> None:
+    (project / "notes.txt").write_text("left over\n", encoding="utf-8")
+    memento(project, private, "events", "open", "a span")
+    memento(project, private, "digest", "close", "s", "o", "n")
+    head = git(project, "rev-parse", "--short", "HEAD").strip()
+    assert f"HEAD    {head} (dirty: notes.txt)" in memento(project, private, "digest", "baseline").stdout
+
+
+def test_a_linked_worktree_writes_the_main_span_of_the_one_store(project: Path, private: Path, tmp_path: Path) -> None:
+    git(project, "worktree", "add", "-q", str(tmp_path / "beside"), "-b", "beside")
+    assert memento(tmp_path / "beside", private, "events", "open", "a span").stdout.startswith(f"{DAY}/events.md: ")
+    assert "is open since" in refused(memento(project, private, "events", "open", "another"))
+
+
+def test_patdown_measures_the_project_against_the_close_in_the_store(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    memento(project, private, "digest", "close", "s", "o", "n")
+    commit_tree(private, "the close")
+    (project / "notes.txt").write_text("new\n", encoding="utf-8")
+    later = commit_tree(project, "a later change")[:7]
+    (project / "draft.txt").write_text("new\n", encoding="utf-8")
+    report = memento(project, private, "patdown", now=LATER).stdout
+    assert f"\nstore   {private} (clean); it has no remote, so it is lost with this machine\n" in report
+    assert f"\nanomalies\ncommit  {later} a later change\ndirty   + draft.txt\ncheck   0 FAIL\n" in report
+    assert "\nbaseline\n## Close — 2026-10-01T10:30\n" in report
+
+
+def test_patdown_names_what_the_store_has_not_committed(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    assert f"\nstore   {private} (dirty: {DAY}/events.md); " in memento(project, private, "patdown").stdout
+
+
+def test_patdown_without_a_store_reports_the_project_alone(project: Path) -> None:
+    result = memento(project, None, "patdown")
+    assert result.exit_code == 0, result.stderr
+    assert "\nstore   none named, so no journal is read; .memento-store or MEMENTO_STORE names one\n" in result.stdout
+    assert "\nbaseline\nnone\n" in result.stdout
+
+
+def test_check_reads_the_journal_in_the_store_too(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    with (private / DAY / "events.md").open("a", encoding="utf-8") as events:
+        events.write("no line of the journal\n")
+    result = memento(project, private, "check")
+    assert result.exit_code == 1
+    assert result.stdout.startswith(f"FAIL  {private}/{DAY}/events.md:2  ") and result.stdout.endswith("records: 1 FAIL, 0 WARN\n")
+
+
+def test_commit_puts_journal_files_into_the_stores_history(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    head = git(project, "rev-parse", "HEAD")
+    result = memento(project, private, "commit", "open a span", f"{DAY}/events.md")
+    assert result.exit_code == 0, result.stderr
+    assert git(private, "log", "-1", "--format=%s", "--name-only").split("\n\n") == ["docs: open a span", f"{DAY}/events.md\n"]
+    assert git(project, "rev-parse", "HEAD") == head
+
+
+def test_commit_refuses_journal_files_and_project_records_in_one(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    message = "journal files lie in the private store and the other records in the project; commit each on their own"
+    assert refused(memento(project, private, "commit", "both", f"{DAY}/events.md", "docs/capabilities.md")) == message
+
+
+def test_commit_of_a_project_record_needs_no_store(project: Path) -> None:
+    path = project / "docs/capabilities.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\nIt slices twice.\n", encoding="utf-8")
+    git(project, "config", "user.name", "a")
+    git(project, "config", "user.email", "a@example.com")
+    assert memento(project, None, "commit", "say what it slices", "docs/capabilities.md").exit_code == 0
+
+
+def test_store_init_makes_a_repository_and_refuses_a_second_time(project: Path, private: Path) -> None:
+    assert git(private, "log", "--format=%s") == "docs: begin the private store\n"
+    assert git(private, "status", "--porcelain") == ""
+    assert refused(memento(project, None, "store", "init", str(private))) == f"{private} is a private store already"
+
+
+def test_store_init_refuses_a_place_inside_a_repository(project: Path) -> None:
+    inside = project / "own"
+    assert refused(memento(project, None, "store", "init", str(inside))) == f"{inside} lies inside the repository {project}; a private store is a repository of its own"
+
+
+def test_the_variable_names_the_store_before_the_file_and_a_worktree_reads_its_main_checkouts_file(project: Path, tmp_path: Path) -> None:
+    assert named_store(project, {}) is None
+    (project / ".memento-store").write_text("~/somewhere\n", encoding="utf-8")
+    git(project, "worktree", "add", "-q", str(tmp_path / "beside"), "-b", "beside")
+    assert named_store(project, {}) == named_store(tmp_path / "beside", {}) == Path.home() / "somewhere"
+    assert named_store(project, {"MEMENTO_STORE": "/elsewhere"}) == Path("/elsewhere")

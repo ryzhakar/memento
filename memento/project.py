@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from memento import Refusal
 from memento.findings import DATE
-from memento.schema import DATE_PLACEHOLDER, DIRECTORY_MARK, SCHEMA_HOME, Schema
+from memento.schema import DATE_PLACEHOLDER, DIRECTORY_MARK, SCHEMA_HOME, Schema, keeps_journal
 
 PROJECT_KEY = "project"
 ARCHIVE_FILE_NAME = "{stem}-{first}--{last}.md"
@@ -83,12 +83,16 @@ def history_glob(schema: Schema) -> str:
 
 
 def journal_space(schema: Schema) -> str:
-    """The directory holding the journal, the bench and the archive, spelled with its trailing slash."""
+    """The directory holding the journal, the bench and the archive, spelled with its trailing slash; the archive's own where the project keeps no journal."""
+    if not keeps_journal(schema):
+        return archive_home(schema)
     return f"{PurePosixPath(history_directory(schema)).parent}{DIRECTORY_MARK}"
 
 
-def journal_relative_prefixes(schema: Schema) -> tuple[str, str]:
-    """The journal-space-relative first segments a record's path token may start with: the history and bench directories."""
+def journal_relative_prefixes(schema: Schema) -> tuple[str, ...]:
+    """The journal-space-relative first segments a record's path token may start with: the history and bench directories, or none where the project keeps no journal."""
+    if not keeps_journal(schema):
+        return ()
     history = f"{PurePosixPath(history_directory(schema)).name}{DIRECTORY_MARK}"
     bench = f"{directory_of_dated_home(schema, 'scratch').name}{DIRECTORY_MARK}"
     return history, bench

@@ -16,7 +16,7 @@ from memento.project import (
     project_of,
     record_stem,
 )
-from memento.schema import Schema
+from memento.schema import Schema, keeps_journal
 
 LIVING_KINDS = ["charter", "frame", "directive", "fact", "results", "map", "schema"]
 POINTER_CHECKED_KINDS = ["charter", "frame", "directive", "fact", "results", "map", "schema", "string_recipes", "deferral"]
@@ -131,7 +131,7 @@ def check_pointers(corpus: Corpus) -> Iterator[Finding]:
     tracked_set = set(corpus.tracked)
     retired = {entry["path"] for entry in corpus.schema.get("retired", [])}
     living = {home_of(corpus, kind) for kind in declared(corpus, LIVING_KINDS)}
-    bench_prefix = journal_relative_prefixes(schema)[1]
+    bench_prefixes = journal_relative_prefixes(schema)[1:]
     checked = [home_of(corpus, kind) for kind in declared(corpus, POINTER_CHECKED_KINDS)]
     code = [path for path in corpus.tracked if path.endswith(".py") and path.startswith(tuple(project_of(schema).code_roots))]
     for path in checked + code:
@@ -158,9 +158,9 @@ def check_pointers(corpus: Corpus) -> Iterator[Finding]:
                 target = resolve_pointer(schema, token)
                 if target is None:
                     continue
-                if token.startswith(bench_prefix) or f"/{bench_prefix}" in token:
+                if any(token.startswith(bench) or f"/{bench}" in token for bench in bench_prefixes):
                     if path in living:
-                        yield fail(where, f"points into {bench_prefix}, which is gitignored and carries no provenance: {token}")
+                        yield fail(where, f"points into {bench_prefixes[0]}, which is gitignored and carries no provenance: {token}")
                 elif not corpus.exists(target):
                     yield fail(where, f"points at '{token}', which does not exist")
                 elif corpus.is_file(target) and target not in tracked_set and target not in retired:
@@ -199,6 +199,8 @@ def check_budgets(corpus: Corpus) -> Iterator[Finding]:
 
 def check_history_admission(corpus: Corpus) -> Iterator[Finding]:
     """Fail any file history/ admitted after ratification other than a session, events or failures journal."""
+    if not keeps_journal(corpus.schema):
+        return
     history = history_directory(corpus.schema).split("/")
     date_part, file_part = len(history), len(history) + 1
     history_name, bench_name = journal_relative_prefixes(corpus.schema)

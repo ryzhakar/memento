@@ -44,7 +44,6 @@ from memento.journal_spans import (
     Span,
     events_tail,
     lineage_head,
-    named_span,
     span_or_file,
     suffix_or_file,
     newest_close_block,
@@ -57,8 +56,9 @@ from memento.journal_spans import (
     span_files,
     span_path,
 )
+from memento.private import journal_place, wanted_span
 from memento.project import history_directory
-from memento.schema import DIGEST_KIND, EVENT_KINDS, EVENTS_KIND, FAILURE_KIND, Schema, agreeing_schema, event_kinds_of, load_corpus
+from memento.schema import DIGEST_KIND, EVENT_KINDS, EVENTS_KIND, FAILURE_KIND, Schema, event_kinds_of
 from memento.store import Act, Store, refuse_worktree
 
 
@@ -223,12 +223,12 @@ def event_lines(at: datetime, requests: Sequence[EventRequest]) -> list[EventLin
 
 def record_events(environment: Environment, requests: Sequence[EventRequest], wanted: Span | None) -> tuple[str, list[str]]:
     """Append one line per request to the open span's events file in one act, returning the file's path and the lines."""
-    root = environment.store.root
-    schema = agreeing_schema(root)
+    place = journal_place(environment)
+    root, schema = place.root, place.schema
     refuse_undeclared_kinds(requests, schema)
     requests = [request._replace(actor=stamped_actor(request.actor, environment)) for request in requests]
     span = open_span_events(root, schema, wanted).span
-    with span_transaction(environment.store, schema, span) as act:
+    with span_transaction(place.store, schema, span) as act:
         lines = event_lines(environment.now(), requests)
         found = open_span_events(root, schema, span)
         refuse_clock_behind(minute(lines[0].at), found.text)
@@ -265,7 +265,7 @@ def add(
     """Append one event line, or one per stdin line, to a span's events file."""
     with refusals_reported():
         requests = requested_events(actor, kind, what, stdin, typer.get_text_stream("stdin").read)
-        events_file, lines = record_events(ctx.obj, requests, named_span(span, ctx.obj.store.root))
+        events_file, lines = record_events(ctx.obj, requests, wanted_span(span, ctx.obj))
     announce(NEWLINE.join(f"{events_file}: {line}" for line in lines), quiet)
 
 
@@ -285,11 +285,11 @@ def refuse_events_line(schema: Schema, what: str) -> None:
 
 def open_span(environment: Environment, what: str, suffix: str | None) -> tuple[str, str]:
     """Append a span-opening line to today's events file of the main span, or of the suffixed one beside it, returning the file's path and the line."""
-    root = environment.store.root
-    schema = agreeing_schema(root)
+    place = journal_place(environment)
+    root, schema = place.root, place.schema
     refuse_events_line(schema, what)
     today = construct(Span, day=environment.now().date().isoformat(), suffix=suffix)
-    with span_transaction(environment.store, schema, today) as act:
+    with span_transaction(place.store, schema, today) as act:
         line = construct(EventLine, at=environment.now(), actor=Self_(), kind=SPAN_EVENT, what=f"{SPAN_OPENING}{SPAN_MARK_END} {what}".rstrip())
         newest = lineage_head(root, schema, suffix)
         if newest is not None:
@@ -337,9 +337,9 @@ def open_(
 def tail(ctx: typer.Context, span: str | None = span_option()) -> None:
     """Print a span's events from its last span-event line."""
     environment: Environment = ctx.obj
-    root = environment.store.root
     with refusals_reported():
-        found = read_span_events(root, agreeing_schema(root), named_span(span, ctx.obj.store.root))
+        place = journal_place(environment)
+        found = read_span_events(place.root, place.schema, wanted_span(span, environment))
     typer.echo(events_tail(found.text) if found else "", nl=False)
 
 
@@ -360,11 +360,11 @@ def session_lead(session_text: str | None, day: str) -> str:
 
 def add_paragraphs(environment: Environment, texts: list[str], wanted: Span | None) -> tuple[str, str]:
     """Append each text as one paragraph to the open span's session record, returning the record's path and the text added."""
-    root = environment.store.root
-    schema = agreeing_schema(root)
+    place = journal_place(environment)
+    root, schema = place.root, place.schema
     paragraphs = [construct(Paragraph, text=text) for text in texts]
     span = open_span_events(root, schema, wanted).span
-    with span_transaction(environment.store, schema, span) as act:
+    with span_transaction(place.store, schema, span) as act:
         open_span_events(root, schema, span)
         session = span_path(schema, DIGEST_KIND, span)
         added = session_lead(text_if_present(root, session), span.day)
@@ -393,7 +393,7 @@ def add_paragraph(
 ) -> None:
     """Append paragraphs to a span's session record."""
     with refusals_reported():
-        session, added = add_paragraphs(ctx.obj, paragraphs, named_span(span, ctx.obj.store.root))
+        session, added = add_paragraphs(ctx.obj, paragraphs, wanted_span(span, ctx.obj))
     announce(NEWLINE.join(written_lines(session, added)), quiet)
 
 
@@ -405,17 +405,17 @@ def refuse_multiline_next(next_step: str) -> None:
 
 def close_span(environment: Environment, state: str, open_items: str, next_step: str, wanted: Span | None) -> list[tuple[str, str]]:
     """Append a close block to the open span's session record and its close line to its events file, in one act."""
-    root = environment.store.root
-    schema = agreeing_schema(root)
+    place = journal_place(environment)
+    root, schema = place.root, place.schema
     spec = schema["kinds"]["digest"]
     refuse_disagreement(close_labels_disagreement(schema))
     refuse_disagreement(close_label_width_shortfall(schema))
     refuse_multiline_next(next_step)
     span = open_span_events(root, schema, wanted).span
-    with span_transaction(environment.store, schema, span) as act:
+    with span_transaction(place.store, schema, span) as act:
         _span, events_file, events_text = open_span_events(root, schema, span)
         at = environment.now()
-        head = found_head(environment.run_git, root, history_directory(schema))
+        head = found_head(environment.run_git, environment.store.root, None if place.private else history_directory(schema))
         block = construct(CloseBlock, at=at, head=head, state=state, open_items=open_items, next_step=next_step)
         overrun = state_overrun(block, spec["state_max_lines"])
         if overrun is not None:
@@ -457,7 +457,7 @@ def close(
 ) -> None:
     """Close a span with its close block and close line."""
     with refusals_reported():
-        written = close_span(ctx.obj, state, open, next, named_span(span, ctx.obj.store.root))
+        written = close_span(ctx.obj, state, open, next, wanted_span(span, ctx.obj))
     announce(NEWLINE.join(line for path, text in written for line in written_lines(path, text)), quiet)
 
 
@@ -475,16 +475,16 @@ def close(
 def baseline(ctx: typer.Context, span: str | None = span_option(BASELINE_SPAN_HELP)) -> None:
     """Print the newest close block."""
     environment: Environment = ctx.obj
-    root = environment.store.root
     with refusals_reported():
-        schema = agreeing_schema(root)
-        named = named_span(span, ctx.obj.store.root)
+        place = journal_place(environment)
+        root, schema = place.root, place.schema
+        named = wanted_span(span, environment)
         if named is not None:
             span_events(root, schema, named)
         opened = open_spans(root, schema)
         if named is None and len(opened) > 1:
             raise Refusal(several_open(opened))
-        closed = newest_close_block(load_corpus(root), named)
+        closed = newest_close_block(place.corpus(), named)
     typer.echo(closed.text if closed else "", nl=False)
 
 
@@ -497,12 +497,12 @@ def refuse_repeated_title(failures_file: str, failures_text: str | None, title: 
 
 def add_failure(environment: Environment, title: str, texts: Sequence[str], wanted: Span | None) -> list[tuple[str, str]]:
     """Append a failure entry to the open span's failures file and its failure line to its events file, in one act."""
-    root = environment.store.root
-    schema = agreeing_schema(root)
+    place = journal_place(environment)
+    root, schema = place.root, place.schema
     refuse_disagreement(failure_unsoundness(schema))
     entry = failure_entry(failure_shape(schema), title, texts)
     span = open_span_events(root, schema, wanted).span
-    with span_transaction(environment.store, schema, span) as act:
+    with span_transaction(place.store, schema, span) as act:
         _span, events_file, events_text = open_span_events(root, schema, span)
         day = span.day
         failures_file = span_path(schema, FAILURE_KIND, span)
@@ -540,5 +540,5 @@ def add_failure_entry(
 ) -> None:
     """Append a failure entry and its events line."""
     with refusals_reported():
-        written = add_failure(ctx.obj, title, paragraphs, named_span(span, ctx.obj.store.root))
+        written = add_failure(ctx.obj, title, paragraphs, wanted_span(span, ctx.obj))
     announce(NEWLINE.join(line for path, text in written for line in written_lines(path, text)), quiet)

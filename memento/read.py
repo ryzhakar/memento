@@ -5,7 +5,7 @@ from pathlib import Path
 import typer
 
 from memento import Environment, Refusal, refusals_reported
-from memento.findings import FAIL, Corpus, run_checks, split_entries
+from memento.findings import FAIL, Corpus, split_entries
 from memento.git import git_output
 from memento.journal_git import found_head
 from memento.journal_shapes import HEAD_LABEL, NEWLINE, Head, parse_close_block
@@ -15,7 +15,6 @@ from memento.journal_spans import (
     Span,
     SpanEvents,
     events_tail,
-    named_span,
     newest_close_block,
     open_since,
     open_spans,
@@ -26,8 +25,9 @@ from memento.journal_spans import (
     span_or_file,
     span_path,
 )
+from memento.private import NAMES_ONE, JournalPlace, all_findings, journal_place, store_state, wanted_span
 from memento.project import history_directory
-from memento.schema import DIGEST_KIND, Schema, load_corpus
+from memento.schema import DIGEST_KIND, keeps_journal, load_corpus
 
 FIELD_WIDTH = len("commit  ")
 COMMIT_ROW = "commit"
@@ -35,6 +35,7 @@ DIRTY_ROW = "dirty"
 SPAN_ROW = "span"
 CHECK_ROW = "check"
 CLOSE_ROW = "close"
+STORE_ROW = "store"
 ADDED_MARK = "+"
 REMOVED_MARK = "-"
 NUL = "\0"
@@ -87,35 +88,36 @@ def paths_listed(root: Path, *args: str) -> set[str]:
     return set(git_output(root, *args).split(NUL)) - {""}
 
 
-def own_files(schema: Schema, closed: ClosedSpan) -> frozenset[str]:
-    """The closed span's own journal files, none when its record names no span."""
-    span = span_of(schema, DIGEST_KIND, closed.file)
-    return frozenset() if span is None else span_files(schema, span)
+def own_files(place: JournalPlace, closed: ClosedSpan) -> frozenset[str]:
+    """The closed span's own journal files in the project, none when its record names no span or lies in a private store."""
+    span = None if place.private else span_of(place.schema, DIGEST_KIND, closed.file)
+    return frozenset() if span is None else span_files(place.schema, span)
 
 
-def closing_commits(corpus: Corpus, since: str, closed: ClosedSpan) -> set[str]:
+def closing_commits(corpus: Corpus, since: str, closed: ClosedSpan, own: frozenset[str]) -> set[str]:
     """The commits that hold the close alone: they bring in its block and change no path but the closed span's own journal."""
+    if not own:
+        return set()
     header = closed.text.split(NEWLINE, 1)[0]
-    own = own_files(corpus.schema, closed)
     bringing = git_output(corpus.root, "log", f"-S{header}", "--format=%h", since, "--", closed.file).splitlines()
     return {sha for sha in bringing if paths_listed(corpus.root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", sha) <= own}
 
 
-def commits_since(corpus: Corpus, head: Head, closed: ClosedSpan) -> list[str]:
+def commits_since(corpus: Corpus, head: Head, closed: ClosedSpan, own: frozenset[str]) -> list[str]:
     """One anomaly line per commit since the baseline's HEAD, newest first, the one that holds the close alone left out."""
     if not corpus.holds_object(head.sha):
         return [labelled(COMMIT_ROW, f"baseline HEAD {head.sha} is not in this repository")]
     since = f"{head.sha}..HEAD"
-    closing = closing_commits(corpus, since, closed)
+    closing = closing_commits(corpus, since, closed, own)
     commits = [labelled(COMMIT_ROW, line) for line in git_output(corpus.root, "log", "--format=%h %s", since).splitlines() if line.split(" ", 1)[0] not in closing]
     return bounded(commits, ANOMALY_LINES, COMMIT_ROW, f"git log --oneline {since}")
 
 
-def committed_own_paths(corpus: Corpus, head: Head, closed: ClosedSpan) -> frozenset[str]:
+def committed_own_paths(corpus: Corpus, head: Head, own: frozenset[str]) -> frozenset[str]:
     """The closed span's own journal files that HEAD holds otherwise than the baseline's HEAD did, none where git no longer holds that one."""
     if not corpus.holds_object(head.sha):
         return frozenset()
-    return own_files(corpus.schema, closed) & paths_listed(corpus.root, "diff", "--name-only", "-z", head.sha, "HEAD")
+    return own & paths_listed(corpus.root, "diff", "--name-only", "-z", head.sha, "HEAD")
 
 
 def dirty_moves(baseline: Head | None, found: Head, left_out: frozenset[str] = frozenset()) -> list[str]:
@@ -126,25 +128,26 @@ def dirty_moves(baseline: Head | None, found: Head, left_out: frozenset[str] = f
     return bounded(appeared + gone, ANOMALY_LINES, DIRTY_ROW, "git status --short")
 
 
-def baseline_anomalies(corpus: Corpus, closed: ClosedSpan | None, found: Head) -> list[str]:
+def baseline_anomalies(corpus: Corpus, place: JournalPlace | None, closed: ClosedSpan | None, found: Head) -> list[str]:
     """The commits and the changed paths that moved since the baseline, or why the baseline cannot be read."""
-    if closed is None:
+    if place is None or closed is None:
         return dirty_moves(None, found)
     try:
-        head = baseline_head(closed, corpus.schema["kinds"]["digest"]["close_label_width"])
+        head = baseline_head(closed, place.schema["kinds"]["digest"]["close_label_width"])
     except Refusal as unreadable:
         return [labelled(CLOSE_ROW, f"the baseline close block is unreadable: {unreadable}"), *dirty_moves(None, found)]
-    return commits_since(corpus, head, closed) + dirty_moves(head, found, committed_own_paths(corpus, head, closed))
+    own = own_files(place, closed)
+    return commits_since(corpus, head, closed, own) + dirty_moves(head, found, committed_own_paths(corpus, head, own))
 
 
-def span_anomalies(schema: Schema, closed: ClosedSpan | None, opened: list[SpanEvents]) -> list[str]:
+def span_anomalies(place: JournalPlace, closed: ClosedSpan | None, opened: list[SpanEvents]) -> list[str]:
     """A line for each open span the baseline does not account for, or that it closed."""
     lines = []
     for found in opened:
         since = f"{found.span.name} open since {open_since(found.text)}"
         if closed is None:
             lines.append(labelled(SPAN_ROW, since))
-        elif span_path(schema, DIGEST_KIND, found.span) == closed.file:
+        elif span_path(place.schema, DIGEST_KIND, found.span) == closed.file:
             lines.append(labelled(SPAN_ROW, f"{since}; the baseline closed it at {closed.minute}"))
     return lines
 
@@ -166,17 +169,28 @@ def span_rows(opened: list[SpanEvents]) -> list[str]:
     return [labelled(SPAN_ROW, f"{found.span.name} open since {open_since(found.text)}") for found in opened] or [labelled(SPAN_ROW, CLOSED_SPAN)]
 
 
+def store_rows(environment: Environment, place: JournalPlace | None) -> list[str]:
+    """The row on the private store: what it has not committed and whether it has a remote, or that none is named; none where the project keeps its journal."""
+    if place is None:
+        return [labelled(STORE_ROW, f"none named, so no journal is read; {NAMES_ONE}")]
+    return [labelled(STORE_ROW, store_state(place, environment.run_git))] if place.private else []
+
+
 def patdown_report(environment: Environment, named: Span | None = None) -> str:
     """The found state, the anomalies against the baseline, the baseline and the last events, as the pat-down prints them, the last two of the named span alone when one is named."""
     corpus = load_corpus(environment.store.root)
-    reported = reported_spans(corpus.root, corpus.schema) if named is None else [span_events(corpus.root, corpus.schema, named)]
-    closed = newest_close_block(corpus, named)
-    found = found_head(environment.run_git, corpus.root, history_directory(corpus.schema))
-    opened = open_spans(corpus.root, corpus.schema)
-    failures = sum(finding.level == FAIL for finding in run_checks(corpus, environment.checks))
-    anomalies = [*baseline_anomalies(corpus, closed, found), *span_anomalies(corpus.schema, closed, opened), labelled(CHECK_ROW, f"{failures} {FAIL}")]
+    place = None if environment.private is None and not keeps_journal(corpus.schema) else journal_place(environment)
+    found = found_head(environment.run_git, corpus.root, history_directory(corpus.schema) if keeps_journal(corpus.schema) else None)
+    failures = sum(finding.level == FAIL for finding in all_findings(environment, corpus))
+    reported, opened, closed, spans = [], [], None, []
+    if place is not None:
+        reported = reported_spans(place.root, place.schema) if named is None else [span_events(place.root, place.schema, named)]
+        closed = newest_close_block(place.corpus(), named)
+        opened = open_spans(place.root, place.schema)
+        spans = span_anomalies(place, closed, opened)
+    anomalies = [*baseline_anomalies(corpus, place, closed, found), *spans, labelled(CHECK_ROW, f"{failures} {FAIL}")]
     sections = [
-        ["found", labelled(HEAD_LABEL, found.render()), *span_rows(opened)],
+        ["found", labelled(HEAD_LABEL, found.render()), *store_rows(environment, place), *span_rows(opened)],
         ["anomalies", *anomalies],
         ["baseline", *(closed.text.rstrip(NEWLINE).splitlines() if closed else [NO_BASELINE])],
         *tail_sections(reported),
@@ -187,5 +201,5 @@ def patdown_report(environment: Environment, named: Span | None = None) -> str:
 def patdown(ctx: typer.Context, span: str | None = typer.Option(None, "--span", envvar=SPAN_VARIABLE, callback=span_or_file, help=PATDOWN_SPAN_HELP)) -> None:
     """Print the pat-down of the records."""
     with refusals_reported():
-        report = patdown_report(ctx.obj, named_span(span, ctx.obj.store.root))
+        report = patdown_report(ctx.obj, wanted_span(span, ctx.obj))
     typer.echo(report, nl=False)
