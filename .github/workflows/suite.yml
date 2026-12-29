@@ -6,20 +6,21 @@ on:
     # A push of the journal alone runs nothing.
     paths: [memento/**, tests/**, plugin/**, pyproject.toml, .claude-plugin/**, README.md, .github/workflows/suite.yml]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      runners: { type: string, required: true }
 permissions:
   contents: read
 concurrency:
-  group: suite-${{ github.ref }}
+  group: suite-${{ inputs.runners }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   suite:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: ubuntu-latest, python: "3.12" }
-          - { runner: ubuntu-latest, python: "3.13" }
-          - { runner: macos-15, python: "3.13" }
+        runner: ${{ fromJSON(inputs.runners || '["ubuntu-latest"]') }}
+        python: ["3.12", "3.13"]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:

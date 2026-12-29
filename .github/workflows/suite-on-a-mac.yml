@@ -1,0 +1,13 @@
+# The same suite on a Mac, for what reaches main, or by hand. Apart from suite.yml, since GitHub had no Mac free twice on the first day, and a run that never started counts as failed.
+name: suite on a Mac
+on:
+  push:
+    branches: [main]
+    paths: [memento/**, tests/**, plugin/**, pyproject.toml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    uses: ./.github/workflows/suite.yml
+    with: { runners: '["macos-15"]' }
