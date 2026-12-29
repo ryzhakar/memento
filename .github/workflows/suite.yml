@@ -1,0 +1,36 @@
+# The suite, the lint and the record check, on GitHub's own runners: free for a public repository, and no load on the machines the members live on.
+name: suite
+on:
+  push:
+    branches: [main, steward/session]
+    # A push of the journal alone runs nothing.
+    paths: [memento/**, tests/**, plugin/**, pyproject.toml, .claude-plugin/**, README.md, .github/workflows/suite.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: suite-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, python: "3.12" }
+          - { runner: ubuntu-latest, python: "3.13" }
+          - { runner: macos-15, python: "3.13" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Kyiv
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      # The whole history: the record check reads it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - run: uv sync -q
+      - run: uv run --no-sync ruff check memento tests
+      - run: uv run --no-sync python -m memento check
+      - run: uv run --no-sync python -m pytest tests -q -n auto
