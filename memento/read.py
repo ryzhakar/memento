@@ -26,6 +26,7 @@ from memento.journal_spans import (
     span_or_file,
     span_path,
 )
+from memento.project import history_directory
 from memento.schema import DIGEST_KIND, Schema, load_corpus
 
 FIELD_WIDTH = len("commit  ")
@@ -47,7 +48,7 @@ CUT_MARK = " […]"
 PATDOWN_HELP = (
     "Pat down the records in one short report: the found state (HEAD with the paths git reports changed, and every open span with the "
     "minute it opened); the anomalies against the baseline (each commit since the baseline's HEAD, each changed path added or gone since "
-    "it, the closed span's own journal and the commit that holds its close alone left out, each open span the baseline closed, or every open span when there is no "
+    "it, the closed span's own journal files left out once a commit holds them, and so the commit that holds its close alone, each open span the baseline closed, or every open span when there is no "
     "baseline, and the count of FAIL findings 'memento check' reports); the baseline, the newest close block; and the last events of each open span, or of the newest span when none is open. "
     f"--span, MEMENTO_SPAN or a .memento-span file narrows baseline and events to one span. Holds at most {ANOMALY_LINES} commits, "
     f"{ANOMALY_LINES} changed paths and {TAIL_LINES} events, and cuts a line at {LINE_WIDTH} characters, naming the command that prints the rest. Reads "
@@ -111,12 +112,10 @@ def commits_since(corpus: Corpus, head: Head, closed: ClosedSpan) -> list[str]:
 
 
 def committed_own_paths(corpus: Corpus, head: Head, closed: ClosedSpan) -> frozenset[str]:
-    """The changed paths of the baseline that were the closed span's own journal: its files, and each new folder in which nothing but them was committed since."""
-    own = own_files(corpus.schema, closed)
-    folders = [path for path in head.dirty if path.endswith("/") and closed.file.startswith(path)]
-    if not folders or not corpus.holds_object(head.sha):
-        return own
-    return own | {folder for folder in folders if paths_listed(corpus.root, "diff", "--name-only", "-z", head.sha, "HEAD", "--", folder) <= own}
+    """The closed span's own journal files that HEAD holds otherwise than the baseline's HEAD did, none where git no longer holds that one."""
+    if not corpus.holds_object(head.sha):
+        return frozenset()
+    return own_files(corpus.schema, closed) & paths_listed(corpus.root, "diff", "--name-only", "-z", head.sha, "HEAD")
 
 
 def dirty_moves(baseline: Head | None, found: Head, left_out: frozenset[str] = frozenset()) -> list[str]:
@@ -172,7 +171,7 @@ def patdown_report(environment: Environment, named: Span | None = None) -> str:
     corpus = load_corpus(environment.store.root)
     reported = reported_spans(corpus.root, corpus.schema) if named is None else [span_events(corpus.root, corpus.schema, named)]
     closed = newest_close_block(corpus, named)
-    found = found_head(environment.run_git, corpus.root)
+    found = found_head(environment.run_git, corpus.root, history_directory(corpus.schema))
     opened = open_spans(corpus.root, corpus.schema)
     failures = sum(finding.level == FAIL for finding in run_checks(corpus, environment.checks))
     anomalies = [*baseline_anomalies(corpus, closed, found), *span_anomalies(corpus.schema, closed, opened), labelled(CHECK_ROW, f"{failures} {FAIL}")]

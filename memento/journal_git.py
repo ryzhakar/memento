@@ -75,11 +75,19 @@ def lines_removed_since(root: Path, schema: Schema, start: HistoryStart) -> Iter
     return removed_lines(log)
 
 
-def found_head(run_git: GitRunner, root: Path) -> Head:
-    """HEAD's short sha and the paths git reports changed in the working tree, refused when HEAD names no commit."""
+def named_by_file(run_git: GitRunner, root: Path, path: str, history: str) -> list[str]:
+    """A changed path as git reports it, or the files in it where it is a new folder that holds nothing but the journal's history, so that each can be missed by name."""
+    if not path.endswith("/") or not (path.startswith(f"{history}/") or history.startswith(path)):
+        return [path]
+    files = run_git(root, "ls-files", "--others", "--exclude-standard", "--", path).stdout.decode("utf-8").splitlines()
+    return files if all(file.startswith(f"{history}/") for file in files) else [path]
+
+
+def found_head(run_git: GitRunner, root: Path, history: str) -> Head:
+    """HEAD's short sha and the paths git reports changed in the working tree, those in the history directory each by name, refused when HEAD names no commit."""
     head = run_git(root, "rev-parse", "--short", "HEAD")
     if head.returncode != 0:
         raise Refusal(NO_HEAD_COMMIT)
     status = run_git(root, "status", "--porcelain").stdout.decode("utf-8")
-    dirty = tuple(entry[PORCELAIN_PATH_START:] for entry in status.splitlines())
+    dirty = tuple(path for entry in status.splitlines() for path in named_by_file(run_git, root, entry[PORCELAIN_PATH_START:], history))
     return construct(Head, sha=head.stdout.decode("utf-8").strip(), dirty=dirty)

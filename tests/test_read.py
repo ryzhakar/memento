@@ -81,9 +81,31 @@ def test_patdown_leaves_out_the_new_folder_a_span_closed_in_once_it_is_committed
     commit_tree(record_tree, "close the span")
     run_memento(record_tree, "events", "open", "the next day", now=NEXT_DAY)
     run_memento(record_tree, "digest", "close", "s", "o", "n", now=NEXT_DAY)
-    assert f"(dirty: {HISTORY}/2026-10-02/)" in (record_tree / HISTORY / "2026-10-02/session.md").read_text(encoding="utf-8")
+    assert f"(dirty: {HISTORY}/2026-10-02/events.md)" in (record_tree / HISTORY / "2026-10-02/session.md").read_text(encoding="utf-8")
     commit_tree(record_tree, "close the next day")
     assert "\ndirty " not in run_memento(record_tree, "patdown").stdout
+
+
+@pytest.mark.parametrize("now", [EVENING, NEXT_DAY], ids=["a folder git tracks", "a new folder"])
+def test_patdown_reports_a_journal_file_lost_before_any_commit_took_it(record_tree: Path, now: datetime) -> None:
+    run_memento(record_tree, "digest", "close", "s", "o", "n")
+    commit_tree(record_tree, "close the span")
+    run_memento(record_tree, "events", "open", "the next one", now=now)
+    run_memento(record_tree, "failure", "add", "It broke", "One.", "Two.", "Three.", now=now)
+    run_memento(record_tree, "digest", "close", "s", "o", "n", now=now)
+    failures = record_tree / HISTORY / f"{now:%Y-%m-%d}" / "failures.md"
+    failures.rename(record_tree.parent / "lost.md")
+    commit_tree(record_tree, "close the next one")
+    assert [line for line in anomalies(run_memento(record_tree, "patdown").stdout) if line.startswith("dirty")] == [f"dirty   - {failures.relative_to(record_tree)}"]
+
+
+def test_patdown_reports_the_closed_spans_lines_lost_before_any_commit_took_them(record_tree: Path) -> None:
+    run_memento(record_tree, "events", "add", "self", "decision", "keep the verbs")
+    run_memento(record_tree, "digest", "close", "s", "o", "n")
+    git(record_tree, "add", f"{HISTORY}/2026-10-01/session.md")
+    git(record_tree, "commit", "-q", "-m", "the close alone")
+    git(record_tree, "checkout", "-q", "--", OPEN_EVENTS_FILE)
+    assert f"dirty   - {OPEN_EVENTS_FILE}" in anomalies(run_memento(record_tree, "patdown").stdout)
 
 
 def anomalies(report: str) -> list[str]:
@@ -119,7 +141,7 @@ def test_patdown_reports_a_new_folder_that_held_more_than_the_closed_spans_journ
     both = git(record_tree, "rev-parse", "--short", commit_tree(record_tree, "commit both spans")).strip()
     found = anomalies(run_memento(record_tree, "patdown").stdout)
     assert f"commit  {both} commit both spans" in found
-    assert f"dirty   - {HISTORY}/2026-10-02/" in found
+    assert [line for line in found if line.startswith("dirty")] == [f"dirty   - {HISTORY}/2026-10-02/events-side.md"]
 
 
 def test_patdown_reports_another_spans_journal_gone_since_the_close(record_tree: Path) -> None:

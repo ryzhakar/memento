@@ -57,6 +57,7 @@ from memento.journal_spans import (
     span_files,
     span_path,
 )
+from memento.project import history_directory
 from memento.schema import DIGEST_KIND, EVENT_KINDS, EVENTS_KIND, FAILURE_KIND, Schema, agreeing_schema, event_kinds_of, load_corpus
 from memento.store import Act, Store, refuse_worktree
 
@@ -406,7 +407,7 @@ def close_span(environment: Environment, state: str, open_items: str, next_step:
     with span_transaction(environment.store, schema, span) as act:
         _span, events_file, events_text = open_span_events(root, schema, span)
         at = environment.now()
-        head = found_head(environment.run_git, root)
+        head = found_head(environment.run_git, root, history_directory(schema))
         block = construct(CloseBlock, at=at, head=head, state=state, open_items=open_items, next_step=next_step)
         overrun = state_overrun(block, spec["state_max_lines"])
         if overrun is not None:
