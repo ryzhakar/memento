@@ -71,20 +71,23 @@ def removed_lines(log: str) -> Iterator[RemovedLine]:
 
 def lines_removed_since(root: Path, schema: Schema, start: HistoryStart) -> Iterator[RemovedLine]:
     """Every line a commit since the start removed from an events, session, failures or measurement file."""
-    log = git_output(root, *PLAIN_PATCH_LOG, f"--format={COMMIT_MARK}%H", "HEAD", "--not", f"{start.sha}{PARENTS_OF}", "--", *journal_pathspecs(schema))
+    pathspecs = journal_pathspecs(schema)
+    if not pathspecs:
+        return iter(())
+    log = git_output(root, *PLAIN_PATCH_LOG, f"--format={COMMIT_MARK}%H", "HEAD", "--not", f"{start.sha}{PARENTS_OF}", "--", *pathspecs)
     return removed_lines(log)
 
 
-def named_by_file(run_git: GitRunner, root: Path, path: str, history: str) -> list[str]:
+def named_by_file(run_git: GitRunner, root: Path, path: str, history: str | None) -> list[str]:
     """A changed path as git reports it, or the files in it where it is a new folder that holds nothing but the journal's history, so that each can be missed by name."""
-    if not path.endswith("/") or not (path.startswith(f"{history}/") or history.startswith(path)):
+    if history is None or not path.endswith("/") or not (path.startswith(f"{history}/") or history.startswith(path)):
         return [path]
     files = run_git(root, "ls-files", "--others", "--exclude-standard", "--", path).stdout.decode("utf-8").splitlines()
     return files if all(file.startswith(f"{history}/") for file in files) else [path]
 
 
-def found_head(run_git: GitRunner, root: Path, history: str) -> Head:
-    """HEAD's short sha and the paths git reports changed in the working tree, those in the history directory each by name, refused when HEAD names no commit."""
+def found_head(run_git: GitRunner, root: Path, history: str | None) -> Head:
+    """HEAD's short sha and the paths git reports changed in the working tree, those in the history directory each by name where the project keeps one, refused when HEAD names no commit."""
     head = run_git(root, "rev-parse", "--short", "HEAD")
     if head.returncode != 0:
         raise Refusal(NO_HEAD_COMMIT)

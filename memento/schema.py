@@ -47,7 +47,9 @@ EventKind = Literal["decision", "discovery", "commitment", "delegation", "receip
 EVENTS_KIND = "events"
 DIGEST_KIND = "digest"
 FAILURE_KIND = "failure"
+SCRATCH_KIND = "scratch"
 SPAN_KINDS = (EVENTS_KIND, DIGEST_KIND, FAILURE_KIND)
+AGENT_KINDS = (*SPAN_KINDS, SCRATCH_KIND)
 EVENT_KINDS: tuple[str, ...] = get_args(EventKind)
 KNOWN_EVENT_ROUTES = {kind: EVENTS_KIND for kind in EVENT_KINDS} | {
     "span-event": EVENTS_KIND,
@@ -62,6 +64,11 @@ def event_kinds_of(schema: Schema) -> tuple[str, ...]:
     """The kinds `events add` writes under this schema: the shipped ones, then each event kind the schema declares for its own events file."""
     own = [kind for kind, route in schema["events"].items() if route == EVENTS_KIND and kind not in KNOWN_EVENT_ROUTES]
     return (*EVENT_KINDS, *own)
+
+
+def keeps_journal(schema: Schema) -> bool:
+    """Whether the project keeps its journal itself: its schema lists a journal kind; where it lists none, the journal is its agent's own."""
+    return any(kind in schema["kinds"] for kind in SPAN_KINDS)
 
 
 def load_schema(root: Path) -> Schema:
@@ -95,16 +102,23 @@ def load_corpus(root: Path) -> Corpus:
 def structure_disagreements(schema: Schema) -> list[str]:
     """Each place the schema's declared structure differs from the structure memento is built for."""
     declared_kinds = list(schema["kinds"])
-    declared_actors = list(schema["kinds"].get(EVENTS_KIND, {}).get("actors", []))
     disagreements = []
-    missing = [kind for kind in KNOWN_KINDS if kind not in declared_kinds]
+    journal = keeps_journal(schema)
+    missing = [kind for kind in KNOWN_KINDS if kind not in declared_kinds and (journal or kind not in AGENT_KINDS)]
     if missing:
         disagreements.append(f"schema omits the kinds memento is built on: {missing}")
     for kind in declared_kinds:
         lacking = [field for field in OWN_KIND_FIELDS if field not in schema["kinds"][kind]]
         if kind not in KNOWN_KINDS and lacking:
             disagreements.append(f"schema's own kind {kind} lacks {lacking}")
-    declared_routes = dict(schema["events"])
+    return disagreements + journal_disagreements(schema) if journal else disagreements
+
+
+def journal_disagreements(schema: Schema) -> list[str]:
+    """Each place the structure of a journal the project keeps differs from the structure memento is built for."""
+    disagreements = []
+    declared_actors = list(schema["kinds"].get(EVENTS_KIND, {}).get("actors", []))
+    declared_routes = dict(schema.get("events", {}))
     if {kind: route for kind, route in declared_routes.items() if kind in KNOWN_EVENT_ROUTES} != KNOWN_EVENT_ROUTES:
         disagreements.append(f"schema declares events {declared_routes}; memento knows {KNOWN_EVENT_ROUTES}")
     misrouted = {kind: route for kind, route in declared_routes.items() if kind not in KNOWN_EVENT_ROUTES and route != EVENTS_KIND}

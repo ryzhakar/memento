@@ -12,6 +12,8 @@ import typer
 from pydantic import BaseModel, ValidationError
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from memento.findings import Check
     from memento.git import GitRunner
     from memento.store import Store
@@ -27,13 +29,14 @@ class Refusal(Exception):
 
 @dataclass(frozen=True)
 class Environment:
-    """What a command receives from the composition root: the record store, the clock, the record checks, the git runner, and this session's model when the machine knows it."""
+    """What a command receives from the composition root: the record store, the clock, the record checks, the git runner, this session's model when the machine knows it, and the path of this agent's private store when one is named."""
 
     store: Store
     now: Callable[[], datetime]
     checks: tuple[Check, ...]
     run_git: GitRunner
     model: Callable[[], str | None] = lambda: None
+    private: Path | None = None
 
 
 def report_refusal(message: str) -> None:

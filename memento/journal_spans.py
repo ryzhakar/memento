@@ -1,6 +1,7 @@
 """Which spans exist, where each one's journal records live, which are open, and which close block is the newest, read from the working tree."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Annotated, NamedTuple
 
@@ -19,7 +20,7 @@ from memento.journal_shapes import (
     entry_text,
     event_fields_of_kind,
 )
-from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, EVENTS_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, events_home
+from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, EVENTS_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, events_home
 
 
 NO_OPEN_SPAN = "no span is open; 'memento events open <what>'"
@@ -102,12 +103,12 @@ def suffix_or_file(suffix: str | None) -> str | None:
     return suffix if suffix is not None else suffix_alone(span_file_text(Path.cwd()))
 
 
-def named_span(text: str | None, root: Path) -> Span | None:
-    """The span a `--span` argument names, a suffix alone naming the newest span that has it, or None when it was omitted."""
+def named_span(text: str | None, journal: Callable[[], tuple[Path, Schema]]) -> Span | None:
+    """The span a `--span` argument names, a suffix alone naming the newest span that has it in the journal, read only then, or None when it was omitted."""
     suffix = suffix_alone(text)
     if text is None or suffix is None:
         return None if text is None else parse_span(text)
-    newest = newest_per_lineage(root, agreeing_schema(root)).get(suffix)
+    newest = newest_per_lineage(*journal()).get(suffix)
     if newest is None:
         raise Refusal(f"no span has the suffix '{suffix}'; 'memento events open --suffix {suffix} <what>'")
     return newest
