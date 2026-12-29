@@ -1,5 +1,6 @@
 """An agent's private store: a git repository of its own that holds the agent's journal of each project that keeps none."""
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
@@ -65,6 +66,14 @@ def named_store(root: Path, variables: Mapping[str, str]) -> Path | None:
     return None
 
 
+def project_folder(root: Path) -> str:
+    """The name of a project's folder in a store: its remote's own name, so that it holds wherever the project is cloned, else its main checkout's folder name."""
+    origin = git_exit_status(root, "remote", "get-url", "origin")
+    if origin.returncode != 0:
+        return main_checkout(root).name
+    return re.split(r"[/:]", origin.stdout.decode().strip().rstrip("/"))[-1].removesuffix(".git")
+
+
 def store_schema(project: str) -> Schema:
     """The form memento sets for one project's journal in a private store: the shipped journal kinds, homed in that project's folder."""
     shipped = yaml.safe_load(shipped_default())
@@ -105,7 +114,7 @@ def journal_place(environment: Environment) -> JournalPlace:
         raise Refusal(NO_STORE)
     if not (environment.private / STORE_MARK).is_file():
         raise Refusal(f"{environment.private} is no private store; 'memento store init {environment.private}' makes one")
-    return JournalPlace(Store(root=environment.private, replace_file=environment.store.replace_file), store_schema(main_checkout(root).name), private=True)
+    return JournalPlace(Store(root=environment.private, replace_file=environment.store.replace_file), store_schema(project_folder(root)), private=True)
 
 
 def wanted_span(text: str | None, environment: Environment) -> Span | None:
@@ -140,7 +149,7 @@ def begin_store(path: Path) -> None:
     "init",
     help=(
         "Make a private store at a path: a new git repository with one committed file, memento-store.yaml, by which memento knows it. A project whose schema lists no events, digest and "
-        "failure kinds then has its journal in the store, in projects/<the project's folder name>/journal/, once .memento-store at the top of its checkout, which git should ignore, or the "
+        "failure kinds then has its journal in the store, in projects/<the name of the project's remote, else of its folder>/journal/, once .memento-store at the top of its checkout, which git should ignore, or the "
         "MEMENTO_STORE variable holds the path. Give the store a private remote of its own, or it is lost with its machine. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
         "inside another repository; a commit git rejects."
     ),
