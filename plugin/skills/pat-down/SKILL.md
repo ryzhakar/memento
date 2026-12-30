@@ -49,6 +49,8 @@ Read the charter first, and every file it loads with it; never begin at another 
 
 Read the map second — the file naming what is written and where; never skip it.
 
+Read, where the journal lies in a private store, your own pages there and your pages on this job before the journal; never leave one unread.
+
 Read the journal third — the dated file of what happened — newest entry backward to the `span-event` the event-capture skill writes where this span begins, taking the last decisions, the recent failures, and the open waits — work handed out and not yet back; never work forward from its oldest entry.
 
 Measure the baseline — the project's expected state, written as a span closes, each update naming the version it replaced — against the found state fourth, the found state being what this reading turns up; never read on before the measure stands.

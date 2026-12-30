@@ -133,7 +133,7 @@ def test_patdown_names_what_the_store_has_not_committed(project: Path, private: 
 def test_patdown_without_a_store_reports_the_project_alone(project: Path) -> None:
     result = memento(project, None, "patdown")
     assert result.exit_code == 0, result.stderr
-    assert "\nstore   none named, so no journal is read; .memento-store or MEMENTO_STORE names one\n" in result.stdout
+    assert "\nstore   none named, so no journal is read; .memento-store or MEMENTO_STORE names one, 'memento store init PATH' makes one\n" in result.stdout
     assert "\nbaseline\nnone\n" in result.stdout
 
 

@@ -46,6 +46,18 @@ Amend the schema on that person's word; never amend it otherwise.
 Record what each amendment replaced; never leave it unrecorded.
 </take-the-schema-as-declared>
 
+<find-a-journal-the-project-does-not-keep>
+Take a schema that lists no kind for events, sessions, and failures as leaving the journal — the dated files of what happened — to each agent's private store, a git repository of the agent's own outside the project; never write a journal into such a project.
+
+Take the store's path from the file `.memento-store` at the top of the checkout, or from the variable `MEMENTO_STORE`; never guess it.
+
+Keep in the store's folder `own/` the pages that hold for you in every project, and in its folder `projects/<name>/notes/` those that hold for you on this job; never keep in either what the project itself needs.
+
+Tell the person who decides on what leaves the machine that a store has no remote; never give it one without their word.
+
+If `uv` is available, `memento store init` makes a store, the journal verbs and `memento commit` find it by themselves, and `memento store take` copies into it the journal a project kept until now. This is the recommended way.
+</find-a-journal-the-project-does-not-keep>
+
 <check-every-record-against-the-schema>
 Read a record's kind by the kind form the schema declares; never take a record's kind from anywhere else.
 

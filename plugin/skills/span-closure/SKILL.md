@@ -47,6 +47,14 @@ Leave a summary's content unconstrained — no declared shape it has to match, n
 Replace a summary by a fuller summary through record-writing; never edit one in place.
 </condense-what-the-stretch-carried>
 
+<give-the-project-what-is-its-own>
+Ask, where the journal lies in a private store, of each decision, discovery, and failure of this stretch of work whether it would still be true if somebody else did the work; never close with one unasked.
+
+Write what would still be true into the project's own records through record-promotion; never leave it in the store alone.
+
+Write a person's decision there with their handle and its date; never quote their words in the project.
+</give-the-project-what-is-its-own>
+
 <write-the-baseline>
 Write a `baseline` record — the standing statement of the state this work is expected to be in — naming the state this stretch of work leaves behind, through record-writing; never write one naming the state this stretch of work began in.
 
@@ -68,6 +76,6 @@ Let the end come once the flush, the summary, the `baseline`, and the audit are 
 <close-the-span-and-the-tool>
 Close the span by writing a short narrative, then a closing block that says where the work stands: the commit it ended on and whether the tree was clean, the state in a few lines, what is still open, and the first step to take next; never end a stretch of work without that block.
 
-If `uv` is available, `memento digest add` writes the narrative and `memento digest close` writes the closing block and the closing event in one step, taking the time from the clock; it refuses an empty field, an over-long state, a next step of more than one line, and a span that is already closed. This is the recommended way. `memento check` then confirms the records still pass.
+If `uv` is available, `memento digest add` writes the narrative and `memento digest close` writes the closing block and the closing event in one step, taking the time from the clock; it refuses an empty field, an over-long state, a next step of more than one line, and a span that is already closed. Where the journal lies in a private store, it lists those decisions, discoveries, and failures and waits until `--shared` names each project record that holds what was the project's, or says `none`. This is the recommended way. `memento check` then confirms the records still pass.
 </close-the-span-and-the-tool>
 

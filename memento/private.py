@@ -28,6 +28,7 @@ STORE_MARK = "memento-store.yaml"
 STORE_MARK_TEXT = "# A private store of memento: one agent's journal, a folder for each project. memento sets its form.\nform: 1\n"
 FIRST_SUBJECT = "docs: begin the private store"
 NAMES_ONE = f"{STORE_FILE} or {STORE_VARIABLE} names one"
+MAKES_ONE = "'memento store init PATH' makes one"
 NO_STORE = f"this project keeps no journal, and no private store is named; write its path into {STORE_FILE} at the top of the checkout, or into {STORE_VARIABLE}"
 STORE_HOMES = {
     EVENTS_KIND: "journal/{date}/events*.md",
