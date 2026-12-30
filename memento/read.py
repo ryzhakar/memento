@@ -25,7 +25,7 @@ from memento.journal_spans import (
     span_or_file,
     span_path,
 )
-from memento.private import NAMES_ONE, JournalPlace, all_findings, folder_in_store, journal_place, pages, store_state, wanted_span
+from memento.private import MAKES_ONE, NAMES_ONE, JournalPlace, all_findings, folder_in_store, journal_place, pages, store_state, wanted_span
 from memento.project import history_directory
 from memento.schema import DIGEST_KIND, keeps_journal, load_corpus
 
@@ -173,7 +173,7 @@ def span_rows(opened: list[SpanEvents]) -> list[str]:
 def store_rows(environment: Environment, place: JournalPlace | None) -> list[str]:
     """The rows on the private store: what it has not committed and whether it has a remote, or that none is named; none where the project keeps its journal."""
     if place is None:
-        return [labelled(STORE_ROW, f"none named, so no journal is read; {NAMES_ONE}")]
+        return [labelled(STORE_ROW, f"none named, so no journal is read; {NAMES_ONE}, {MAKES_ONE}")]
     return [labelled(STORE_ROW, store_state(place, environment.run_git)), labelled("", folder_in_store(place)), *(labelled(READ_ROW, page) for page in pages(place))] if place.private else []
 
 
