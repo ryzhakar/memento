@@ -25,7 +25,7 @@ from memento.journal_spans import (
     span_or_file,
     span_path,
 )
-from memento.private import NAMES_ONE, JournalPlace, all_findings, journal_place, store_state, wanted_span
+from memento.private import NAMES_ONE, JournalPlace, all_findings, folder_in_store, journal_place, store_state, wanted_span
 from memento.project import history_directory
 from memento.schema import DIGEST_KIND, keeps_journal, load_corpus
 
@@ -47,7 +47,7 @@ TAIL_LINES = 8
 ANOMALY_LINES = 10
 CUT_MARK = " […]"
 PATDOWN_HELP = (
-    "Pat down the records in one short report: the found state (HEAD with the paths git reports changed, the private store, where the project keeps no journal, with what it has not committed and whether it has a remote, and every open span with the "
+    "Pat down the records in one short report: the found state (HEAD with the paths git reports changed, the private store, where the project keeps no journal, with what it has not committed, whether it has a remote and where this project lies in it, and every open span with the "
     "minute it opened); the anomalies against the baseline (each commit since the baseline's HEAD, each changed path added or gone since "
     "it, the closed span's own journal files left out once a commit holds them, and so the commit that holds its close alone, each open span the baseline closed, or every open span when there is no "
     "baseline, and the count of FAIL findings 'memento check' reports); the baseline, the newest close block; and the last events of each open span, or of the newest span when none is open. "
@@ -173,7 +173,7 @@ def store_rows(environment: Environment, place: JournalPlace | None) -> list[str
     """The row on the private store: what it has not committed and whether it has a remote, or that none is named; none where the project keeps its journal."""
     if place is None:
         return [labelled(STORE_ROW, f"none named, so no journal is read; {NAMES_ONE}")]
-    return [labelled(STORE_ROW, store_state(place, environment.run_git))] if place.private else []
+    return [labelled(STORE_ROW, store_state(place, environment.run_git)), labelled("", folder_in_store(place))] if place.private else []
 
 
 def patdown_report(environment: Environment, named: Span | None = None) -> str:

@@ -15,9 +15,9 @@ from memento.journal_checks import JOURNAL_CHECKS
 from memento.journal_git import found_head
 from memento.journal_shapes import CLEAN_TREE, DIRTY_PATH_SEPARATOR, DIRTY_TREE
 from memento.journal_spans import Span, named_span, span_of, span_path
-from memento.project import history_directory
+from memento.project import directory_of_dated_home, history_directory
 from memento.scaffold import shipped_default
-from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCRATCH_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, keeps_journal, load_corpus, load_schema
+from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, DIRECTORY_MARK, EVENTS_KIND, FAILURE_KIND, SCRATCH_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, keeps_journal, load_corpus, load_schema
 from memento.store import Store
 
 store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that keep none; take: copy a project's journal into it.")
@@ -97,6 +97,16 @@ def all_findings(environment: Environment, corpus: Corpus) -> list[Finding]:
     return findings
 
 
+def drafts_folder(schema: Schema) -> str:
+    """The folder holding a journal's drafts, a folder for each date in it, spelled with its trailing slash."""
+    return f"{directory_of_dated_home(schema, SCRATCH_KIND)}{DIRECTORY_MARK}"
+
+
+def folder_in_store(place: JournalPlace) -> str:
+    """Where this project's journal and drafts lie in the store."""
+    return f"this project's journal/ and drafts/<date>/ lie there in {Path(history_directory(place.schema)).parent}{DIRECTORY_MARK}"
+
+
 def store_state(place: JournalPlace, run_git: GitRunner) -> str:
     """The store's path, what it has not committed, and whether it has a remote."""
     dirty = found_head(run_git, place.root, history_directory(place.schema)).dirty
@@ -133,8 +143,8 @@ def wanted_span(text: str | None, environment: Environment) -> Span | None:
     return named_span(text, journal)
 
 
-def take_journal(environment: Environment) -> list[str]:
-    """Copy the project's journal files into its folder in the private store, returning the paths written there; the project's own stay as they are."""
+def take_journal(environment: Environment) -> tuple[list[str], str]:
+    """Copy the project's journal files into its folder in the private store, returning the paths written there and where the drafts may go; the project's own stay as they are."""
     root = environment.store.root
     schema = agreeing_schema(root)
     if not keeps_journal(schema):
@@ -152,7 +162,7 @@ def take_journal(environment: Environment) -> list[str]:
     with place.store.transaction() as act:
         for path in sorted(taken):
             act.replace(path, taken[path])
-    return sorted(taken)
+    return sorted(taken), f"drafts are not taken; copy those you still need from {drafts_folder(schema)} into {place.root}/{drafts_folder(place.schema)}, a folder for each date"
 
 
 def begin_store(path: Path) -> None:
@@ -193,7 +203,7 @@ def init(path: str = typer.Argument(..., help="Where the store goes, a folder th
 @store_group.command(
     "take",
     help=(
-        "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was. The project's own files stay, "
+        "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was. Its drafts are not copied, since not all are worth keeping; stderr says where those still needed go. The project's own files stay, "
         "and its verbs write to them until its schema leaves the journal out: take the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and project.journal_corrections "
         "out of .claude/memento.yaml, take their rows out of the map, and list the old folder under retired, its path ending in '/'. The schema changes on the word of the person who decides on it. "
         "Reads .claude/memento.yaml and the journal; prints one path per file written in the store and commits nothing. Refuses: a project that keeps no journal; no store named; a store that holds a journal of this project already."
@@ -202,5 +212,7 @@ def init(path: str = typer.Argument(..., help="Where the store goes, a folder th
 def take(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
     """Copy a project's journal into the private store."""
     with refusals_reported():
-        written = take_journal(ctx.obj)
+        written, drafts = take_journal(ctx.obj)
     announce("\n".join(written), quiet)
+    if not quiet:
+        typer.echo(drafts, err=True)

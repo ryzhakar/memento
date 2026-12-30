@@ -157,8 +157,55 @@ def test_commit_puts_journal_files_into_the_stores_history(project: Path, privat
 
 def test_commit_refuses_journal_files_and_project_records_in_one(project: Path, private: Path) -> None:
     memento(project, private, "events", "open", "a span")
-    message = "journal files lie in the private store and the other records in the project; commit each on their own"
+    message = "journal files and drafts lie in the private store and the other records in the project; commit each on their own"
     assert refused(memento(project, private, "commit", "both", f"{DAY}/events.md", "docs/capabilities.md")) == message
+
+
+DRAFT = "projects/tree/drafts/2026-10-01/plan.md"
+
+
+def write_draft(private: Path) -> None:
+    """Lay a draft where the store keeps this project's drafts."""
+    (private / DRAFT).parent.mkdir(parents=True)
+    (private / DRAFT).write_text("Half a thought.\n", encoding="utf-8")
+
+
+def test_commit_puts_drafts_into_the_stores_history_beside_the_journal(project: Path, private: Path) -> None:
+    write_draft(private)
+    memento(project, private, "events", "open", "a span")
+    result = memento(project, private, "commit", "open a span and plan it", f"{DAY}/events.md", DRAFT)
+    assert result.exit_code == 0, result.stderr
+    assert git(private, "show", "--format=", "--name-only", "HEAD").splitlines() == [DRAFT, f"{DAY}/events.md"]
+    assert git(private, "status", "--porcelain") == ""
+
+
+def test_a_draft_named_alone_does_not_wait_for_a_failing_journal(project: Path, private: Path) -> None:
+    write_draft(private)
+    memento(project, private, "events", "open", "a span")
+    with (private / DAY / "events.md").open("a", encoding="utf-8") as events:
+        events.write("no line of the journal\n")
+    result = memento(project, private, "commit", "plan it", DRAFT)
+    assert result.exit_code == 0, result.stderr
+    assert "committed, though other records hold 1 FAIL" in result.stderr
+
+
+def test_a_draft_in_the_project_is_still_no_record(record_tree: Path) -> None:
+    draft = record_tree / "docs/orchestration_log/recon/2026-10-01/plan.md"
+    draft.parent.mkdir(parents=True, exist_ok=True)
+    draft.write_text("Half a thought.\n", encoding="utf-8")
+    path = str(draft.relative_to(record_tree))
+    assert refused(memento(record_tree, None, "commit", "plan it", path)) == f"{path} is not a record; commit it with its code"
+
+
+def test_patdown_says_where_the_projects_folder_lies_in_the_store(project: Path, private: Path) -> None:
+    memento(project, private, "events", "open", "a span")
+    assert "\n        this project's journal/ and drafts/<date>/ lie there in projects/tree/\n" in memento(project, private, "patdown").stdout
+
+
+def test_take_leaves_the_drafts_and_says_where_they_may_go(record_tree: Path, private: Path) -> None:
+    taken = memento(record_tree, private, "store", "take")
+    assert taken.stderr == f"drafts are not taken; copy those you still need from docs/orchestration_log/recon/ into {private}/projects/tree/drafts/, a folder for each date\n"
+    assert not (private / "projects/tree/drafts").exists()
 
 
 def test_commit_of_a_project_record_needs_no_store(project: Path) -> None:

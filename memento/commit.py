@@ -15,19 +15,18 @@ from memento.journal_shapes import visible_single_line
 from memento.journal_spans import Span, span_files, span_of, span_or_file
 from memento.private import JournalPlace, private_journal, wanted_span
 from memento.project import Project, project_of
-from memento.schema import SPAN_KINDS, Schema, agreeing_schema, kind_for
+from memento.schema import AGENT_KINDS, SCRATCH_KIND, SPAN_KINDS, Schema, agreeing_schema, kind_for
 from memento.store import record_lock, refuse_worktree
 
 KINDS_NO_VERB_WRITES = ("label_audit", "label_defects", "report")
-OUTSIDE_MEMENTO_KIND = "scratch"
 COMMIT_HELP = (
     "Commit record paths: run every record check, then 'git add' and 'git commit' the named paths alone in the "
     "checkout the command runs in, a linked worktree included (there, journal files of one suffixed span only), with the one-line message "
     "'<commit_type>: <subject>' and no body, the type and the subject's word cap read from the schema's project "
-    "block. Journal files of a project that keeps none are committed in the private store they lie in, on their own. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
-    "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a folder; a path no record kind covers, a scratch path or a product path; a record of a kind no "
+    "block. Journal files and drafts of a project that keeps none are committed in the private store they lie in, apart from the project's records. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
+    "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a folder; a path no record kind covers, a scratch path of the project or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
-    "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; in a linked worktree, a journal file of the main span, or of several "
+    "more than one line; any FAIL finding, the named paths counted as committed, though journal files, and drafts in a private store, named alone are refused for a FAIL of their own only, and one elsewhere is told on stderr; in a linked worktree, a journal file of the main span, or of several "
     "spans; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
     "changed a path the fold does not name; a commit git rejects, after which the named paths are unstaged."
 )
@@ -84,12 +83,12 @@ def refuse_paths_outside_span(schema: Schema, span: Span | None, records: list[s
             raise Refusal(f"{path} is outside span {span.name}'s own files: {', '.join(sorted(own_files))}")
 
 
-def refuse_unwritten_path(root: Path, schema: Schema, path: str) -> None:
-    """Refuse a path no memento verb writes: a folder, no record at all, scratch, or a kind closed to every verb."""
-    if (root / path).is_dir():
+def refuse_unwritten_path(place: JournalPlace, path: str) -> None:
+    """Refuse a path that is not committed as a record: a folder, no record at all, the project's scratch, or a kind closed to every verb; a private store keeps its drafts."""
+    if (place.root / path).is_dir():
         raise Refusal(f"{path} is a folder; name each file in it")
-    kind = kind_for(schema, path)
-    if kind is None or kind == OUTSIDE_MEMENTO_KIND:
+    kind = kind_for(place.schema, path)
+    if kind is None or (kind == SCRATCH_KIND and not place.private):
         raise Refusal(f"{path} is not a record; commit it with its code")
     if kind in KINDS_NO_VERB_WRITES:
         raise Refusal(f"{path} is a {kind} record, which no memento verb writes")
@@ -113,22 +112,22 @@ def told(failures: list[Finding]) -> str:
 
 
 def place_of(environment: Environment, records: list[str]) -> JournalPlace:
-    """The repository these paths are committed in: the private store when they are its journal files, else the project; refused when some are and some are not."""
+    """The repository these paths are committed in: the private store when they are its journal files and drafts, else the project; refused when some are and some are not."""
     private = private_journal(environment)
-    in_store = [path for path in records if private is not None and kind_for(private.schema, path) in SPAN_KINDS]
+    in_store = [path for path in records if private is not None and kind_for(private.schema, path) in AGENT_KINDS]
     if private is None or not in_store:
         return JournalPlace(environment.store, agreeing_schema(environment.store.root), private=False)
     if len(in_store) < len(records):
-        raise Refusal("journal files lie in the private store and the other records in the project; commit each on their own")
+        raise Refusal("journal files and drafts lie in the private store and the other records in the project; commit each on their own")
     return private
 
 
 def refuse_failing_records(place: JournalPlace, checks: tuple[Check, ...], records: list[str]) -> list[Finding]:
-    """Refuse while any record check fails, the named paths counted as committed; journal files named alone wait for no other file, so the failures elsewhere are returned."""
+    """Refuse while any record check fails, the named paths counted as committed; journal files and drafts named alone wait for no other file, so the failures elsewhere are returned."""
     findings = run_checks(as_committed(place.corpus(), records), checks)
     failures = [finding for finding in findings if finding.level == FAIL]
     elsewhere = []
-    if all(kind_for(place.schema, path) in SPAN_KINDS for path in records):
+    if all(kind_for(place.schema, path) in AGENT_KINDS for path in records):
         elsewhere = [finding for finding in failures if finding.where.partition(":")[0] not in records]
     own = [finding for finding in failures if finding not in elsewhere]
     if own:
@@ -159,7 +158,7 @@ def commit_records(environment: Environment, subject: str, paths: list[str], spa
     refuse_paths_outside_span(schema, span, records)
     with record_lock(root):
         for path in records:
-            refuse_unwritten_path(root, schema, path)
+            refuse_unwritten_path(place, path)
             refuse_unchanged_path(root, path)
         elsewhere = refuse_failing_records(place, JOURNAL_CHECKS if place.private else environment.checks, records)
         if fold:
