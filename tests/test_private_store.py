@@ -157,7 +157,7 @@ def test_commit_puts_journal_files_into_the_stores_history(project: Path, privat
 
 def test_commit_refuses_journal_files_and_project_records_in_one(project: Path, private: Path) -> None:
     memento(project, private, "events", "open", "a span")
-    message = "journal files and drafts lie in the private store and the other records in the project; commit each on their own"
+    message = "journal files, drafts and own pages lie in the private store and the other records in the project; commit each on their own"
     assert refused(memento(project, private, "commit", "both", f"{DAY}/events.md", "docs/capabilities.md")) == message
 
 
@@ -200,6 +200,41 @@ def test_a_draft_in_the_project_is_still_no_record(record_tree: Path) -> None:
 def test_patdown_says_where_the_projects_folder_lies_in_the_store(project: Path, private: Path) -> None:
     memento(project, private, "events", "open", "a span")
     assert "\n        this project's journal/ and drafts/<date>/ lie there in projects/tree/\n" in memento(project, private, "patdown").stdout
+
+
+OWN_PAGE = "own/how-i-work.md"
+JOB_PAGE = "projects/tree/notes/what-i-owe.md"
+
+
+def write_page(private: Path, path: str) -> None:
+    """Lay a page of three words into the store."""
+    (private / path).parent.mkdir(parents=True, exist_ok=True)
+    (private / path).write_text("Look before leaping.\n", encoding="utf-8")
+
+
+def test_patdown_names_the_agents_own_pages_and_those_on_this_job(project: Path, private: Path) -> None:
+    for path in (OWN_PAGE, JOB_PAGE, "projects/another/notes/elsewhere.md"):
+        write_page(private, path)
+    report = memento(project, private, "patdown").stdout
+    assert f"\nread    {private}/{OWN_PAGE} (3 words)\nread    {private}/{JOB_PAGE} (3 words)\n" in report
+    assert "elsewhere" not in report.partition("anomalies")[2] and "\nread    " not in memento(project, None, "patdown").stdout
+
+
+def test_a_store_without_pages_says_nothing_of_them(project: Path, private: Path) -> None:
+    assert "\nread    " not in memento(project, private, "patdown").stdout
+
+
+def test_commit_puts_the_agents_pages_into_the_stores_history(project: Path, private: Path) -> None:
+    write_page(private, OWN_PAGE)
+    write_page(private, JOB_PAGE)
+    result = memento(project, private, "commit", "say how I work", OWN_PAGE, JOB_PAGE)
+    assert result.exit_code == 0, result.stderr
+    assert git(private, "show", "--format=", "--name-only", "HEAD").splitlines() == [OWN_PAGE, JOB_PAGE]
+
+
+def test_a_page_beside_the_homes_of_a_store_is_no_record(project: Path, private: Path) -> None:
+    write_page(private, "stray.md")
+    assert refused(memento(project, private, "commit", "stray", "stray.md")) == "stray.md is not a record; commit it with its code"
 
 
 def test_take_leaves_the_drafts_and_says_where_they_may_go(record_tree: Path, private: Path) -> None:
