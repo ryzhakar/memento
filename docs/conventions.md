@@ -14,7 +14,7 @@ when    a release is on main and tagged
 do      on each machine where members live, run `claude plugin marketplace update memento`, then `claude plugin update memento@memento` from the home folder once for each scope that `claude plugin list` shows, the scope named by `--scope user` or `--scope project`, and look at that list again
 never   count a release as done while the installed plugin is older
 why     members run the plugin that is installed, and 0.11.1 to 0.12.0 never reached them
-ground  docs/orchestration_log/history/2026-12-28/events.md, the decision line of 2026-12-28 on the update, and docs/orchestration_log/history/2026-12-30/events.md, the receipt line of 2026-12-30 on the scopes; the owner ruling of 2026-12-28T13:56 on rolling out plugins, quoted in the same file
+ground  docs/orchestration_log/history/2026-12-28/events.md, the decision line of 2026-12-28 on the update, and docs/orchestration_log/history/2026-12-30/events.md, the receipt line of 2026-12-30 on the scopes; the owner ruling of 2026-12-28T13:56 on rolling out plugins, quoted in the first of the two files
 
 ## code
 
