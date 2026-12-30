@@ -79,7 +79,13 @@ Leave every change to the goal to the person who decides on the goal; never set 
 
 Obey an imperative carrying its ground together with its author class; never obey one missing either.
 
-Re-weigh the ground before obeying; never obey past a ground that fails.
+Take the word of the person who decides on a matter as ground enough for their own imperative in it; never drop one for a reason they left unsaid.
+
+Tell that person when the reason they gave for an imperative is gone, and carry out what of it can be undone until they answer; never drop it by your own judgment.
+
+End such an imperative at the end it named for itself; never carry it past that.
+
+Re-weigh the ground of every other imperative before obeying; never obey past a ground that fails.
 
 Obey a person's imperative where they said it to you or to everybody; never carry out one they said to somebody else.
 
