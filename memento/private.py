@@ -35,6 +35,9 @@ STORE_HOMES = {
     FAILURE_KIND: "journal/{date}/failures*.md",
     SCRATCH_KIND: "drafts/{date}/",
 }
+OWN_PAGES = "own/"
+JOB_PAGES = "notes/"
+PAGE_SUFFIX = "*.md"
 
 
 class JournalPlace(NamedTuple):
@@ -75,9 +78,10 @@ def project_folder(root: Path) -> str:
 
 
 def store_schema(project: str) -> Schema:
-    """The form memento sets for one project's journal in a private store: the shipped journal kinds, homed in that project's folder."""
+    """The form memento sets for one project's journal in a private store: the shipped journal kinds, homed in that project's folder, beside the agent's own pages and its pages on this job."""
     shipped = yaml.safe_load(shipped_default())
     kinds = {kind: {**shipped["kinds"][kind], "home": f"projects/{project}/{home}"} for kind, home in STORE_HOMES.items()}
+    kinds |= {"own": {"home": OWN_PAGES}, "notes": {"home": f"projects/{project}/{JOB_PAGES}"}}
     return schema_mapping({"kinds": kinds, "events": shipped["events"], "project": {**shipped["project"], "history_start_file": STORE_MARK}})
 
 
@@ -105,6 +109,12 @@ def drafts_folder(schema: Schema) -> str:
 def folder_in_store(place: JournalPlace) -> str:
     """Where this project's journal and drafts lie in the store."""
     return f"this project's journal/ and drafts/<date>/ lie there in {Path(history_directory(place.schema)).parent}{DIRECTORY_MARK}"
+
+
+def pages(place: JournalPlace) -> list[str]:
+    """The agent's own pages, then its pages on this job, each by its whole path with its count of words."""
+    folders = [place.root / place.schema["kinds"][kind]["home"] for kind in ("own", "notes")]
+    return [f"{page} ({len(page.read_text(encoding='utf-8').split())} words)" for folder in folders for page in sorted(folder.rglob(PAGE_SUFFIX))]
 
 
 def store_state(place: JournalPlace, run_git: GitRunner) -> str:
@@ -188,7 +198,7 @@ def begin_store(path: Path) -> None:
     help=(
         "Make a private store at a path: a new git repository with one committed file, memento-store.yaml, by which memento knows it. A project whose schema lists no events, digest and "
         "failure kinds then has its journal in the store, in projects/<the name of the project's remote, else of its folder>/journal/, once .memento-store at the top of its checkout, which git should ignore, or the "
-        "MEMENTO_STORE variable holds the path. Give the store a private remote of its own, or it is lost with its machine. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
+        "MEMENTO_STORE variable holds the path. Pages that go with the agent everywhere lie in own/, those on one job in projects/<name>/notes/, and the pat-down names both to be read. Give the store a private remote of its own, or it is lost with its machine. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
         "inside another repository; a commit git rejects."
     ),
 )
