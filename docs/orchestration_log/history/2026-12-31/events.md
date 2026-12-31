@@ -1,0 +1,2 @@
+2026-12-31T10:31 | self | span-event | open; after the machine's restart: what members report about 0.16.4
+2026-12-31T10:31 | self:claude-opus-5-6 | discovery | right after the machine started, the start hook said that the tool is still being fetched, though it lay in the cache since the evening: the first call after a start took longer than the hook's 6 seconds; pat-down run by hand a minute later was clean; seen once, left as it is
