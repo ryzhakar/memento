@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterator, Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 import typer
@@ -26,6 +26,7 @@ STORE_FILE = ".memento-store"
 STORE_VARIABLE = "MEMENTO_STORE"
 STORE_MARK = "memento-store.yaml"
 STORE_MARK_TEXT = "# A private store of memento: one agent's journal, a folder for each project. memento sets its form.\nform: 1\n"
+OLD_FORM_UNTIL = "old_form_until"
 FIRST_SUBJECT = "docs: begin the private store"
 NAMES_ONE = f"{STORE_FILE} or {STORE_VARIABLE} names one"
 MAKES_ONE = "'memento store init PATH' makes one"
@@ -77,15 +78,31 @@ def project_folder(root: Path) -> str:
     origin = git_exit_status(root, "remote", "get-url", "origin")
     if origin.returncode != 0:
         return main_checkout(root).name
-    return re.split(r"[/:]", origin.stdout.decode().strip().rstrip("/"))[-1].removesuffix(".git")
+    name = re.split(r"[/:]", origin.stdout.decode().strip().rstrip("/"))[-1].removesuffix(".git")
+    return name if name.strip(".") else main_checkout(root).name
 
 
-def store_schema(project: str) -> Schema:
-    """The form memento sets for one project's journal in a private store: the shipped journal kinds, homed in that project's folder, beside the agent's own pages and its pages on this job."""
+def old_form_days(private: Path) -> dict[str, str]:
+    """For each project the day up to which its journal in a store keeps the shape it was taken in, as the store's own file says."""
+    mark = yaml.safe_load((private / STORE_MARK).read_text(encoding="utf-8")) or {}
+    return {str(project): str(day) for project, day in (mark.get(OLD_FORM_UNTIL) or {}).items()}
+
+
+def mark_with_old_form(private: Path, project: str, day: str) -> str:
+    """The text of a store's own file, saying that a project's journal keeps its old shape up to a day, or up to the later one it names already."""
+    days = old_form_days(private)
+    days[project] = max(day, days.get(project, day))
+    kept = (private / STORE_MARK).read_text(encoding="utf-8").partition(f"{OLD_FORM_UNTIL}:")[0]
+    return kept + yaml.safe_dump({OLD_FORM_UNTIL: days}, allow_unicode=True)
+
+
+def store_schema(project: str, old_form_until: str | None = None) -> Schema:
+    """The form memento sets for one project's journal in a private store: the shipped journal kinds, homed in that project's folder, beside the agent's own pages, its pages on this job and the store's own file; files up to the day given keep the shape they were taken in."""
     shipped = yaml.safe_load(shipped_default())
     kinds = {kind: {**shipped["kinds"][kind], "home": f"projects/{project}/{home}"} for kind, home in STORE_HOMES.items()}
-    kinds |= {"own": {"home": OWN_PAGES}, "notes": {"home": f"projects/{project}/{JOB_PAGES}"}}
-    return schema_mapping({"kinds": kinds, "events": shipped["events"], "project": {**shipped["project"], "history_start_file": STORE_MARK}})
+    kinds |= {"own": {"home": OWN_PAGES}, "notes": {"home": f"projects/{project}/{JOB_PAGES}"}, "mark": {"home": STORE_MARK}}
+    exempt = {} if old_form_until is None else {"ratified_on": old_form_until}
+    return schema_mapping({"kinds": kinds, "events": shipped["events"], "project": {**shipped["project"], "history_start_file": STORE_MARK, **exempt}})
 
 
 def has_taken_journal(environment: Environment) -> bool:
@@ -142,7 +159,8 @@ def store_place(environment: Environment, unnamed: str) -> JournalPlace:
     if not (environment.private / STORE_MARK).is_file():
         raise Refusal(f"{environment.private} is no private store; 'memento store init {environment.private}' makes one")
     store = Store(root=environment.private, replace_file=environment.store.replace_file)
-    return JournalPlace(store, store_schema(project_folder(environment.store.root)), private=True)
+    project = project_folder(environment.store.root)
+    return JournalPlace(store, store_schema(project, old_form_days(environment.private).get(project)), private=True)
 
 
 def journal_place(environment: Environment) -> JournalPlace:
@@ -206,9 +224,12 @@ def take_journal(environment: Environment, files: list[str]) -> tuple[list[str],
     if there:
         raise Refusal(f"{place.root / there[0]} is there already; a journal file is taken once")
     taken = {target: file.read_text(encoding="utf-8") for target, file in (sources[path] for path in wanted)}
+    days = sorted({PurePosixPath(path).parent.name for path in taken})
     with place.store.transaction() as act:
         for path in sorted(taken):
             act.replace(path, taken[path])
+        if len(days) > 1:
+            act.replace(STORE_MARK, mark_with_old_form(place.root, project_folder(root), days[-2]))
     drafts = f" from {drafts_folder(declared)}" if keeps_journal(declared) else ""
     return sorted(taken), f"drafts are not taken; copy those you still need{drafts} into {place.root}/{drafts_folder(place.schema)}, a folder for each date"
 
@@ -261,7 +282,7 @@ def init(ctx: typer.Context, path: str = typer.Argument(..., help="Where the sto
     "take",
     help=(
         "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was: from then on your verbs write to the store, whoever else still writes in the project. "
-        "Where several agents write in one project, name your own files alone, FILES such as docs/orchestration_log/history/*/*-<your suffix>.md; each agent takes its own when it likes, before or after 'memento store leave'. Its drafts are not copied, since not all are worth keeping; stderr says where those still needed go. The project's own files stay, "
+        "Where several agents write in one project, name your own files alone, FILES such as docs/orchestration_log/history/*/*-<your suffix>.md; each agent takes its own when it likes, before or after 'memento store leave'. Its drafts are not copied, since not all are worth keeping; stderr says where those still needed go. What was taken keeps its shape: the check holds only the newest day taken, and what comes after it, to the form of today; the store's memento-store.yaml says so under old_form_until, a day for each project, which you may move. The project's own files stay, "
         "and so does its schema until 'memento store leave' takes the journal out of it for everybody. "
         "Reads .claude/memento.yaml and the journal; prints one path per file written in the store and commits nothing. Refuses: a project that keeps no journal and left none for its agents; no store named; without FILES, a store that holds a journal of this project already; a file that is no journal file, or that the store holds."
     ),

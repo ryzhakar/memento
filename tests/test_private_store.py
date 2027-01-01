@@ -399,6 +399,32 @@ def test_others_does_not_pass_over_what_is_ones_own(shared_project: Path, privat
     assert f"the private store lacks {LAB_EVENTS} as it stands here" in refused(memento(shared_project, private, "store", "leave", "--others"))
 
 
+def test_what_was_taken_keeps_its_old_shape_and_the_newest_day_is_held_to_the_form(record_tree: Path, private: Path) -> None:
+    old, new = (record_tree / f"{HISTORY}/{day}/events.md" for day in ("2026-09-30", "2026-10-01"))
+    old.write_text(old.read_text(encoding="utf-8") + "09:00 a line of an older form\n", encoding="utf-8")
+    memento(record_tree, private, "store", "take")
+    assert yaml.safe_load((private / "memento-store.yaml").read_text(encoding="utf-8"))["old_form_until"] == {"tree": "2026-09-30"}
+    in_store = [line for line in memento(record_tree, private, "check").stdout.splitlines() if str(private) in line]
+    assert in_store == []
+    with (private / f"{TAKEN}/2026-10-01/events.md").open("a", encoding="utf-8") as file:
+        file.write("19:00 a line of an older form\n")
+    assert new.is_file()
+    assert any(f"{private}/{TAKEN}/2026-10-01/events.md:" in line for line in memento(record_tree, private, "check").stdout.splitlines())
+
+
+def test_the_stores_own_file_is_committed_with_the_journal_and_keeps_the_later_day(shared_project: Path, private: Path) -> None:
+    (private / "memento-store.yaml").write_text("form: 1\nold_form_until:\n  other: 2026-01-01\n  tree: 2027-01-01\n", encoding="utf-8")
+    memento(shared_project, private, "store", "take", LAB_EVENTS, f"{HISTORY}/2026-09-30/events.md")
+    assert yaml.safe_load((private / "memento-store.yaml").read_text(encoding="utf-8")) == {"form": 1, "old_form_until": {"other": "2026-01-01", "tree": "2027-01-01"}}
+    committed = memento(shared_project, private, "commit", "my journal", "memento-store.yaml", f"{TAKEN}/2026-10-01/events-lab.md", f"{TAKEN}/2026-09-30/events.md")
+    assert committed.exit_code == 0, committed.stderr
+
+
+def test_a_project_cloned_from_the_folder_it_stands_in_has_its_own_name(project: Path, private: Path) -> None:
+    git(project, "remote", "add", "origin", ".")
+    assert memento(project, private, "events", "open", "a span").stdout.startswith(f"{DAY}/events.md: ")
+
+
 def test_a_file_is_taken_once_and_only_from_the_journal(shared_project: Path, private: Path) -> None:
     assert refused(memento(shared_project, private, "store", "take", LAB_EVENTS, RULES)) == f"{RULES} is no journal file of this project"
     assert not (private / TAKEN).exists()

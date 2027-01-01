@@ -138,7 +138,7 @@ def leave_journal(environment: Environment, others: bool = False) -> tuple[list[
 LEAVE_HELP = (
     "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
     "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
-    "verbs of everybody who works here write to a store of their own, and whoever has not taken their files yet still can. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
+    "verbs of everybody who works here write to a store of their own, and whoever has not taken their files yet still can. It changes the schema for everybody who works here, so let them know first; where a person keeps the schema's shape to themselves, run it on their word. Prints the two paths, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
     "store named; a journal file the store lacks, unless --others says that such files are other agents', or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
 )
 
