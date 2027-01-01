@@ -52,6 +52,6 @@ EVIDENCE:      tests/test_private_store.py; released in v0.18.0.
 ## 2027-01-01 — Each of several agents takes its own journal, and a line put back is no loss
 KIND:          runnable
 FROM → TO:     `store take` copied the whole journal of a project, and its verbs went on writing there until `store leave` took the journal out for everybody; a written line that a commit changed stayed a FAIL though a later commit put it back → `store take` with file names copies those alone, before or after `store leave`, and the taker's verbs write to its store from then on; `store leave --others` passes over files of other agents; a line that stands again where it stood, letter for letter, is no FAIL.
-WHY:           Three agents write in one project and could not leave it one by one, and a slip in a journal had no end but a person's ruling (reported by matchtuner--lab-chief and harbormaster--steward, 2027-01-01).
+WHY:           Three agents write in one project and could not leave it one by one, and a slip in a journal had no end but a person's ruling (reported by two members of the society, 2027-01-01).
 INVALIDATES:   Every note that the journal verbs write to the project until `store leave` has run, that a journal is taken whole, and that only project.journal_corrections ends a FAIL over a changed line.
 EVIDENCE:      tests/test_private_store.py and tests/test_corrections.py; released in v0.19.0.
