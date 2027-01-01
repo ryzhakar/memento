@@ -55,7 +55,7 @@ Keep in the store's folder `own/` the pages that hold for you in every project, 
 
 Tell the person who decides on what leaves the machine, once, that a store without a second copy is lost with its machine, and leave to them whether there is one and where; never make one without their word, and never ask again.
 
-If `uv` is available, `memento store init` makes a store, the journal verbs and `memento commit` find it by themselves, `memento store take` copies into it the journal a project kept until now, and `memento store leave` then takes the journal out of the project's schema and map, on the word of the person who decides on the shape of the records. This is the recommended way.
+If `uv` is available, `memento store init` makes a store, the journal verbs and `memento commit` find it by themselves, `memento store take` copies into it the journal a project kept until now, or, where several agents write in that project, your own files of it alone, and your journal verbs write to the store from then on; `memento store leave` takes the journal out of the project's schema and map for everybody, on the word of the person who decides on the shape of the records. This is the recommended way.
 </find-a-journal-the-project-does-not-keep>
 
 <check-every-record-against-the-schema>

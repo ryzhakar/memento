@@ -36,6 +36,8 @@ STORE_HOMES = {
     FAILURE_KIND: "journal/{date}/failures*.md",
     SCRATCH_KIND: "drafts/{date}/",
 }
+STORE_JOURNAL = "journal/"
+LEFT_FOR_STORES = "the journal went to its agents' private stores"
 OWN_PAGES = "own/"
 JOB_PAGES = "notes/"
 PAGE_SUFFIX = "*.md"
@@ -86,9 +88,17 @@ def store_schema(project: str) -> Schema:
     return schema_mapping({"kinds": kinds, "events": shipped["events"], "project": {**shipped["project"], "history_start_file": STORE_MARK}})
 
 
+def has_taken_journal(environment: Environment) -> bool:
+    """Whether the agent's private store holds its journal of this project already, so that the agent goes on there, whoever else still writes in the project."""
+    private = environment.private
+    if private is None or not (private / STORE_MARK).is_file():
+        return False
+    return (private / history_directory(store_schema(project_folder(environment.store.root)))).is_dir()
+
+
 def private_journal(environment: Environment) -> JournalPlace | None:
-    """The journal in the agent's private store, or None where the project keeps its own or no store is named."""
-    if environment.private is None or keeps_journal(load_schema(environment.store.root)):
+    """The journal in the agent's private store, or None where no store is named, or the project keeps a journal that the agent has not taken."""
+    if environment.private is None or (keeps_journal(load_schema(environment.store.root)) and not has_taken_journal(environment)):
         return None
     return journal_place(environment)
 
@@ -136,10 +146,10 @@ def store_place(environment: Environment, unnamed: str) -> JournalPlace:
 
 
 def journal_place(environment: Environment) -> JournalPlace:
-    """Where this project's journal is written: the project where it keeps one, else its folder in the agent's private store."""
+    """Where this project's journal is written: the project where it keeps one that the agent has not taken, else its folder in the agent's private store."""
     root = environment.store.root
     schema = agreeing_schema(root)
-    if keeps_journal(schema):
+    if keeps_journal(schema) and not has_taken_journal(environment):
         return JournalPlace(environment.store, schema, private=False)
     return store_place(environment, NO_STORE)
 
@@ -161,25 +171,46 @@ def journal_files(root: Path, schema: Schema) -> Iterator[tuple[str, Path]]:
             yield kind, file
 
 
-def take_journal(environment: Environment) -> tuple[list[str], str]:
-    """Copy the project's journal files into its folder in the private store, returning the paths written there and where the drafts may go; the project's own stay as they are."""
-    root = environment.store.root
-    schema = agreeing_schema(root)
-    if not keeps_journal(schema):
+def schema_to_take_by(schema: Schema) -> Schema:
+    """A project's schema, or, where its journal was taken out and some of its agents have yet to take theirs, one that finds the old files in the folder it retired for that."""
+    if keeps_journal(schema):
+        return schema
+    old = next((entry["path"] for entry in schema.get("retired") or () if entry.get("reason") == LEFT_FOR_STORES), None)
+    if old is None:
         raise Refusal("this project keeps no journal to take")
+    shipped = yaml.safe_load(shipped_default())["kinds"]
+    homes = {kind: f"{old}{STORE_HOMES[kind].removeprefix(STORE_JOURNAL)}" for kind in SPAN_KINDS}
+    return schema_mapping({**schema, "kinds": {**schema["kinds"], **{kind: {**shipped[kind], "home": home} for kind, home in homes.items()}}})
+
+
+def take_journal(environment: Environment, files: list[str]) -> tuple[list[str], str]:
+    """Copy the project's journal, or the named files of it alone, into its folder in the private store, returning the paths written there and where the drafts may go; the project's own stay as they are."""
+    root = environment.store.root
+    declared = agreeing_schema(root)
+    schema = schema_to_take_by(declared)
     place = store_place(environment, f"no private store is named; {NAMES_ONE}")
     journal = place.root / history_directory(place.schema)
-    if journal.exists():
+    if journal.exists() and not files:
         raise Refusal(f"{journal} holds a journal already; it is taken once")
-    taken = {}
+    sources = {}
     for kind, file in journal_files(root, schema):
-        span = span_of(schema, kind, normalized(file.relative_to(root)))
+        path = normalized(file.relative_to(root))
+        span = span_of(schema, kind, path)
         if span is not None:
-            taken[span_path(place.schema, kind, span)] = file.read_text(encoding="utf-8")
+            sources[path] = (span_path(place.schema, kind, span), file)
+    wanted = {normalized(path) for path in files} or set(sources)
+    unknown = sorted(wanted - set(sources))
+    if unknown:
+        raise Refusal(f"{unknown[0]} is no journal file of this project")
+    there = sorted(sources[path][0] for path in wanted if (place.root / sources[path][0]).exists())
+    if there:
+        raise Refusal(f"{place.root / there[0]} is there already; a journal file is taken once")
+    taken = {target: file.read_text(encoding="utf-8") for target, file in (sources[path] for path in wanted)}
     with place.store.transaction() as act:
         for path in sorted(taken):
             act.replace(path, taken[path])
-    return sorted(taken), f"drafts are not taken; copy those you still need from {drafts_folder(schema)} into {place.root}/{drafts_folder(place.schema)}, a folder for each date"
+    drafts = f" from {drafts_folder(declared)}" if keeps_journal(declared) else ""
+    return sorted(taken), f"drafts are not taken; copy those you still need{drafts} into {place.root}/{drafts_folder(place.schema)}, a folder for each date"
 
 
 def git_identity(root: Path) -> dict[str, str]:
@@ -229,16 +260,16 @@ def init(ctx: typer.Context, path: str = typer.Argument(..., help="Where the sto
 @store_group.command(
     "take",
     help=(
-        "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was. Its drafts are not copied, since not all are worth keeping; stderr says where those still needed go. The project's own files stay, "
-        "and its verbs write to them until 'memento store leave' takes the journal out of its schema: the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
-        "project.journal_corrections, with their rows in the map, the old folder then standing under retired. "
-        "Reads .claude/memento.yaml and the journal; prints one path per file written in the store and commits nothing. Refuses: a project that keeps no journal; no store named; a store that holds a journal of this project already."
+        "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was: from then on your verbs write to the store, whoever else still writes in the project. "
+        "Where several agents write in one project, name your own files alone, FILES such as docs/orchestration_log/history/*/*-<your suffix>.md; each agent takes its own when it likes, before or after 'memento store leave'. Its drafts are not copied, since not all are worth keeping; stderr says where those still needed go. The project's own files stay, "
+        "and so does its schema until 'memento store leave' takes the journal out of it for everybody. "
+        "Reads .claude/memento.yaml and the journal; prints one path per file written in the store and commits nothing. Refuses: a project that keeps no journal and left none for its agents; no store named; without FILES, a store that holds a journal of this project already; a file that is no journal file, or that the store holds."
     ),
 )
-def take(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
+def take(ctx: typer.Context, files: list[str] | None = typer.Argument(None, help="Your own journal files, relative to the project root; with none, the whole journal."), quiet: bool = quiet_option()) -> None:
     """Copy a project's journal into the private store."""
     with refusals_reported():
-        written, drafts = take_journal(ctx.obj)
+        written, drafts = take_journal(ctx.obj, files or [])
     announce("\n".join(written), quiet)
     if not quiet:
         typer.echo(drafts, err=True)

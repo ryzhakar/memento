@@ -13,13 +13,12 @@ from memento.candidate import failure_identities
 from memento.findings import normalized, run_checks, schema_mapping
 from memento.journal_spans import span_of, span_path
 from memento.living import home_of, map_rows
-from memento.private import NAMES_ONE, JournalPlace, drafts_folder, journal_files, store_place
+from memento.private import LEFT_FOR_STORES, NAMES_ONE, JournalPlace, drafts_folder, journal_files, store_place
 from memento.project import history_directory
 from memento.schema import AGENT_KINDS, DIRECTORY_MARK, SCHEMA_HOME, Schema, agreeing_schema, keeps_journal, load_corpus, structure_disagreements
 
 type KeyPath = tuple[str, ...]
 
-REASON = "the journal went to its agents' private stores"
 BY_HAND = f"{SCHEMA_HOME} is written in a form memento does not edit; take the journal out of it by hand, as 'memento store take --help' says"
 
 
@@ -73,7 +72,7 @@ def schema_without_journal(text: str, schema: Schema) -> tuple[str, list[str]]:
     meant: dict[str, Any] = yaml.safe_load(text)
     unwanted: list[KeyPath] = [("kinds", kind) for kind in gone]
     unwanted += [path for path in (("events",), ("project", "journal_corrections")) if path[-1] in (meant if len(path) == 1 else meant["project"])]
-    entry = {"path": history, "reason": REASON}
+    entry = {"path": history, "reason": LEFT_FOR_STORES}
     for path in unwanted:
         del (meant if len(path) == 1 else meant[path[0]])[path[-1]]
     meant["retired"] = [*(meant.get("retired") or []), entry]
@@ -87,17 +86,20 @@ def schema_without_journal(text: str, schema: Schema) -> tuple[str, list[str]]:
     return new, gone
 
 
-def refuse_journal_left_behind(environment: Environment, schema: Schema, place: JournalPlace) -> None:
-    """Refuse while a journal file of the project is not in the store, whole from its first line on."""
+def refuse_journal_left_behind(environment: Environment, schema: Schema, place: JournalPlace, others: bool) -> None:
+    """Refuse while a journal file of the project is not in the store, whole from its first line on; with others, a file the store does not hold at all counts as another agent's, once the store holds one of this project."""
     root = environment.store.root
+    others = others and (place.root / history_directory(place.schema)).is_dir()
     for kind, file in journal_files(root, schema):
         path = normalized(file.relative_to(root))
         span = span_of(schema, kind, path)
         if span is None:
             continue
         kept = place.root / span_path(place.schema, kind, span)
+        if others and not kept.exists():
+            continue
         if not kept.is_file() or not kept.read_text(encoding="utf-8").startswith(file.read_text(encoding="utf-8")):
-            raise Refusal(f"the private store lacks {path} as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand")
+            raise Refusal(f"the private store lacks {path} as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand; where the file is another agent's, --others passes over it")
 
 
 def lines_on_old_folders(path: str, text: str, folders: list[str]) -> list[str]:
@@ -106,13 +108,13 @@ def lines_on_old_folders(path: str, text: str, folders: list[str]) -> list[str]:
     return [f"{path}:{number}" for number, line in enumerate(text.splitlines(), 1) if any(name in line for name in names) and not line.lstrip().startswith("- path:")]
 
 
-def leave_journal(environment: Environment) -> tuple[list[str], list[str]]:
+def leave_journal(environment: Environment, others: bool = False) -> tuple[list[str], list[str]]:
     """Take the journal out of the project's schema and map, its written files staying where they are, and return the two paths and the lines that still speak of its folders."""
     schema = agreeing_schema(environment.store.root)
     if not keeps_journal(schema):
         raise Refusal("this project keeps no journal to leave")
     place = store_place(environment, f"no private store is named; {NAMES_ONE}")
-    refuse_journal_left_behind(environment, schema, place)
+    refuse_journal_left_behind(environment, schema, place, others)
     corpus = load_corpus(environment.store.root)
     new, gone = schema_without_journal(corpus.text(SCHEMA_HOME), schema)
     map_path = home_of(corpus, "map")
@@ -136,15 +138,15 @@ def leave_journal(environment: Environment) -> tuple[list[str], list[str]]:
 LEAVE_HELP = (
     "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
     "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
-    "verbs write to the store. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
-    "store named; a journal file the store lacks or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
+    "verbs of everybody who works here write to a store of their own, and whoever has not taken their files yet still can. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
+    "store named; a journal file the store lacks, unless --others says that such files are other agents', or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
 )
 
 
-def leave(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
+def leave(ctx: typer.Context, others: bool = typer.Option(False, "--others", help="Pass over the journal files your store does not hold: they are other agents', who know that the project lets go of them."), quiet: bool = quiet_option()) -> None:
     """Take the journal out of a project's schema and map."""
     with refusals_reported():
-        changed, speaking = leave_journal(ctx.obj)
+        changed, speaking = leave_journal(ctx.obj, others)
     announce("\n".join(changed), quiet)
     if speaking and not quiet:
         typer.echo(f"these lines still speak of the folders the journal lay in; mend by hand what is no longer true: {', '.join(speaking)}", err=True)

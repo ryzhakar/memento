@@ -349,13 +349,61 @@ def test_leaving_names_the_lines_that_still_speak_of_the_old_folders(record_tree
 
 
 def test_leaving_waits_until_the_store_holds_the_whole_journal(record_tree: Path, private: Path) -> None:
-    lacking = f"the private store lacks {HISTORY}/2026-09-30/events.md as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand"
+    lacking = f"the private store lacks {HISTORY}/2026-09-30/events.md as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand; where the file is another agent's, --others passes over it"
     assert refused(memento(record_tree, private, "store", "leave")) == lacking
     memento(record_tree, private, "store", "take")
     with (record_tree / f"{HISTORY}/2026-10-01/events.md").open("a", encoding="utf-8") as file:
         file.write("2026-10-01T18:00 | self | decision | written here after the taking\n")
     assert refused(memento(record_tree, private, "store", "leave")) == lacking.replace("2026-09-30", "2026-10-01")
     assert "events:" in (record_tree / SCHEMA_PATH).read_text(encoding="utf-8")
+
+
+LAB_EVENTS = f"{HISTORY}/2026-10-01/events-lab.md"
+
+
+@pytest.fixture
+def shared_project(record_tree: Path) -> Path:
+    """A project in whose journal two agents write, one of them under the suffix lab."""
+    assert memento(record_tree, None, "events", "open", "--suffix", "lab", "the span of the other").exit_code == 0
+    commit_tree(record_tree, "two agents")
+    return record_tree
+
+
+def test_one_of_several_agents_takes_its_own_files_and_goes_on_in_its_store_while_the_other_stays(shared_project: Path, private: Path) -> None:
+    taken = memento(shared_project, private, "store", "take", LAB_EVENTS)
+    assert (taken.exit_code, taken.stdout) == (0, f"{TAKEN}/2026-10-01/events-lab.md\n"), taken.stderr
+    assert memento(shared_project, private, "events", "add", "--span", "lab", "self", "decision", "mine").stdout.startswith(f"{TAKEN}/2026-10-01/events-lab.md: ")
+    assert memento(shared_project, None, "events", "add", "--span", "2026-10-01", "self", "decision", "theirs").stdout.startswith(f"{HISTORY}/2026-10-01/events.md: ")
+    report = memento(shared_project, private, "patdown").stdout
+    assert "\nspan    2026-10-01-lab open since 2026-10-01T10:30\n" in report and "theirs" not in report
+    assert memento(shared_project, private, "commit", "my own line", f"{TAKEN}/2026-10-01/events-lab.md").exit_code == 0
+    assert memento(shared_project, private, "check").stdout == "records: 0 FAIL, 0 WARN\n"
+
+
+def test_an_agent_takes_its_files_after_another_has_taken_the_journal_out(shared_project: Path, private: Path, tmp_path: Path) -> None:
+    memento(shared_project, private, "store", "take", LAB_EVENTS)
+    assert f"the private store lacks {HISTORY}/2026-09-30/events.md" in refused(memento(shared_project, private, "store", "leave"))
+    assert memento(shared_project, private, "store", "leave", "--others").exit_code == 0
+    late = tmp_path / "late"
+    memento(shared_project, None, "store", "init", str(late))
+    memento(shared_project, late, "events", "open", "--suffix", "since", "begun before the taking")
+    taken = memento(shared_project, late, "store", "take", f"{HISTORY}/2026-10-01/events.md", f"{HISTORY}/2026-09-30/session.md")
+    assert (taken.exit_code, taken.stdout.splitlines()) == (0, [f"{TAKEN}/2026-09-30/session.md", f"{TAKEN}/2026-10-01/events.md"]), taken.stderr
+
+
+def test_others_does_not_pass_over_what_is_ones_own(shared_project: Path, private: Path) -> None:
+    assert f"the private store lacks {HISTORY}/2026-09-30/events.md" in refused(memento(shared_project, private, "store", "leave", "--others"))
+    memento(shared_project, private, "store", "take", LAB_EVENTS)
+    with (shared_project / LAB_EVENTS).open("a", encoding="utf-8") as file:
+        file.write("2026-10-01T18:00 | self | decision | written here after the taking\n")
+    assert f"the private store lacks {LAB_EVENTS} as it stands here" in refused(memento(shared_project, private, "store", "leave", "--others"))
+
+
+def test_a_file_is_taken_once_and_only_from_the_journal(shared_project: Path, private: Path) -> None:
+    assert refused(memento(shared_project, private, "store", "take", LAB_EVENTS, RULES)) == f"{RULES} is no journal file of this project"
+    assert not (private / TAKEN).exists()
+    memento(shared_project, private, "store", "take", LAB_EVENTS)
+    assert refused(memento(shared_project, private, "store", "take", LAB_EVENTS)) == f"{private}/{TAKEN}/2026-10-01/events-lab.md is there already; a journal file is taken once"
 
 
 def test_leaving_twice_is_refused(project: Path, private: Path) -> None:
