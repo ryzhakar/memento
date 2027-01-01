@@ -62,3 +62,10 @@ FROM → TO:     A journal taken into a store was held to the shipped form from 
 WHY:           A journal of 1,280 lines under two kinds of its project's own failed line by line in its store, and the project's hook then refused every commit.
 INVALIDATES:   Every FAIL that memento 0.17.0 to 0.19.0 gave over old journal files in a store; the note that a store's own file holds nothing but its form.
 EVIDENCE:      tests/test_private_store.py; released in v0.19.1.
+
+## 2027-01-01 — A project declares only the kinds it uses
+KIND:          runnable
+FROM → TO:     A schema had to declare frame, directive, change, fact and archived whether the project used them or not → it needs charter, schema and map alone, and all four journal kinds together where it keeps a journal; a check of a kind left out is silent, and a verb on one is refused with the way to begin it; `store leave` works without a map.
+WHY:           Once the journals had left, a small project kept empty records that every newcomer read for nothing (reported by newcomers--place-maker, 2027-01-01).
+INVALIDATES:   Every note that a schema must declare every kind memento knows, or that `memento check` fails one that leaves out frame, directive, change, fact or archived; every empty record kept for that reason alone.
+EVIDENCE:      tests/test_private_store.py and tests/test_foreign_schema.py; released in v0.20.0.
