@@ -17,7 +17,8 @@ Design of unbuilt work. Each point names what it rests on: P is a ruling of pers
 ## How the line is drawn
 
 7. A project's config lists the project's kinds of record. If it lists journal kinds, they are written into the project, as today; if it lists none, they go to the store, and memento refuses them in the project. No project changes until it takes the journal kinds out. (S; alternative: a new key naming what is private)
-8. A single line is sorted as it is written, by one question: would it still be true if somebody else did this work? If so, it belongs to the project. (T)
+8. A single line is sorted as it is written, by one question: does somebody who joins the project tomorrow need it, to use the thing or to change it rightly? Only then does it belong to the project; in doubt it stays the agent's. Goals, rules, facts, plans and the change log are each split by that question. (P, 2027-01-01, heard by newcomers--identity)
+8a. A rule moves either way: `memento directive share` makes an agent's rule the project's, written anew, and `memento directive keep` takes back one that binds a single agent. (P, the same day)
 9. What an agent learns about the project goes into the project. Closing a stretch of work asks for it. (T)
 10. A rule, a spec or a change carries the decision, the person's handle and the date, and quotes nobody. (P) Checking a person's words is the society's matter; a ground can name the address that the society gives them. (P)
 
@@ -25,12 +26,12 @@ Design of unbuilt work. Each point names what it rests on: P is a ruling of pers
 
 11. The start report reads the last close from the store and compares the commit it names with the project as it stands now.
 12. `memento commit` commits journal files in the store's repository and project records in the project's.
-13. A store has a remote of its own, or it is lost with its machine. The start report says so when a store has none. (P: backup is part of this design)
+13. A second copy of a store is worth having, or it is lost with its machine. memento says that, and prescribes neither that there is one nor where; the start report names a store without a remote in three words. (P, 2027-01-01, heard by newcomers--identity)
 
 ## What it costs
 
 14. Old journals stay where they are; nothing is moved out of a public history by this.
-15. `plugin/ONTOLOGY.md` defines a principal by one project's charter and records, and a scope as one project with one operator. Both definitions change, on a ruling.
+15. `plugin/ONTOLOGY.md` defines a principal by one project's charter and records, and a scope as one project with one operator. Both changed on the ruling of 2027-01-01: an agent is larger than a project.
 
 ## Order
 
