@@ -69,3 +69,10 @@ FROM → TO:     A schema had to declare frame, directive, change, fact and arch
 WHY:           Once the journals had left, a small project kept empty records that every newcomer read for nothing (reported by newcomers--place-maker, 2027-01-01).
 INVALIDATES:   Every note that a schema must declare every kind memento knows, or that `memento check` fails one that leaves out frame, directive, change, fact or archived; every empty record kept for that reason alone.
 EVIDENCE:      tests/test_private_store.py and tests/test_foreign_schema.py; released in v0.20.0.
+
+## 2027-01-01 — A record leaves together with its kind
+KIND:          runnable
+FROM → TO:     `memento commit` refused a deleted file whose kind the same change takes out of the schema, as no record → it commits the file beside the schema where the schema at HEAD still covers it; a file left standing without its kind is refused as before.
+WHY:           A project that gives up a kind it does not use had to commit the step by plain git, met in this project on the day 0.20.0 allowed it.
+INVALIDATES:   Every instruction to commit the removal of a kind and its record with plain git.
+EVIDENCE:      tests/test_private_store.py; released in v0.20.1.
