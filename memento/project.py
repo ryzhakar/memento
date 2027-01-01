@@ -82,10 +82,10 @@ def history_glob(schema: Schema) -> str:
     return f"{history_directory(schema)}/*"
 
 
-def journal_space(schema: Schema) -> str:
-    """The directory holding the journal, the bench and the archive, spelled with its trailing slash; the archive's own where the project keeps no journal."""
+def journal_space(schema: Schema) -> str | None:
+    """The directory holding the journal, the bench and the archive, spelled with its trailing slash; the archive's own where the project keeps no journal, and None where it keeps no archive either."""
     if not keeps_journal(schema):
-        return archive_home(schema)
+        return archive_home(schema) if "archived" in schema["kinds"] else None
     return f"{PurePosixPath(history_directory(schema)).parent}{DIRECTORY_MARK}"
 
 

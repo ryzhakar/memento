@@ -608,3 +608,59 @@ def test_rules_stay_where_they_are_when_something_else_changes_the_record_meanwh
     monkeypatch.setattr("memento.own_rules.refuse_new_failures", changed_meanwhile)
     assert "changed while it was checked, so no rule was moved" in refused(memento(project, private, "directive", "keep", "push-from-my-branch"))
     assert not (private / JOB_RULES).exists()
+
+
+SPARED = ("frame", "directive", "change", "fact", "archived")
+
+
+def without_kinds(project: Path, *kinds: str) -> None:
+    """Take kinds out of a project's schema, map and working tree, and commit."""
+    path = project / SCHEMA_PATH
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+    table = project / ".claude/memento-map.md"
+    for kind in kinds:
+        home = project / schema["kinds"].pop(kind)["home"]
+        if home.is_file():
+            home.unlink()
+        table.write_text("".join(line for line in table.read_text(encoding="utf-8").splitlines(keepends=True) if f"| {kind} |" not in line), encoding="utf-8")
+    path.write_text(yaml.safe_dump(schema, sort_keys=False), encoding="utf-8")
+    commit_all(project)
+
+
+@pytest.fixture
+def small(project: Path) -> Path:
+    """A project that keeps no record but its charter, its schema, its map and what is optional anyway."""
+    charter = project / "CLAUDE.md"
+    charter.write_text("".join(line for line in charter.read_text(encoding="utf-8").splitlines(keepends=True) if not line.startswith("@docs/")), encoding="utf-8")
+    without_kinds(project, *SPARED)
+    return project
+
+
+def test_a_small_project_needs_no_more_than_its_charter_schema_and_map(small: Path, private: Path) -> None:
+    report = memento(small, private, "check").stdout.splitlines()
+    assert not [line for line in report if any(kind in line for kind in ("schema key", "omits the kinds"))], report
+    assert memento(small, private, "events", "open", "a span").exit_code == 0
+    assert memento(small, private, "patdown").exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "verb"),
+    [("directive", ("directive", "drop", "a-rule")), ("directive", ("directive", "keep", "a-rule")), ("change", ("change", "add", "entry.yaml")), ("change", ("change", "age")), ("fact", ("fact", "replace", "old", "new"))],
+)
+def test_a_verb_on_a_record_the_project_does_not_keep_is_refused_with_the_way(small: Path, private: Path, kind: str, verb: tuple[str, ...]) -> None:
+    assert refused(memento(small, private, *verb)).startswith(f"{SCHEMA_PATH} lists no kind '{kind}', so this project keeps no such record; to begin one, add the kind there")
+
+
+def test_a_record_left_standing_without_its_kind_is_still_told(project: Path) -> None:
+    rules = (project / RULES).read_text(encoding="utf-8")
+    without_kinds(project, "directive")
+    (project / RULES).write_text(rules, encoding="utf-8")
+    commit_all(project)
+    assert f"FAIL  {RULES}  not a record the map lists, a declared product, or a retired path" in memento(project, None, "check").stdout
+
+
+def test_a_map_row_of_a_kind_the_schema_left_out_is_still_told(project: Path) -> None:
+    table = (project / ".claude/memento-map.md").read_text(encoding="utf-8")
+    without_kinds(project, "fact")
+    (project / ".claude/memento-map.md").write_text(table, encoding="utf-8")
+    assert "kind 'fact' is not declared in the schema" in memento(project, None, "check").stdout

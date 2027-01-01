@@ -12,7 +12,7 @@ import yaml
 
 from memento import Environment, Refusal, announce, known_name, quiet_option, refusals_reported
 from memento.candidate import refuse_new_failures
-from memento.findings import DATE, FAIL, Corpus, Finding, fail, split_entries
+from memento.findings import DATE, FAIL, Corpus, Finding, fail, split_entries, where_kept
 from memento.git import git_exit_status, git_output
 from memento.pointers import home_of
 from memento.project import (
@@ -607,6 +607,7 @@ def repair_entry(environment: Environment, header_prefix: str, entry_path: Path)
     return path
 
 
+@where_kept("change")
 def check_change_log(corpus: Corpus) -> Iterator[Finding]:
     """Fail a schema whose change fields cannot shape an entry, entries off the shape it declares, and entries dated out of order."""
     path = home_of(corpus, "change")
@@ -630,6 +631,7 @@ def check_change_log(corpus: Corpus) -> Iterator[Finding]:
         previous = entry
 
 
+@where_kept("change", "fact")
 def check_change_log_pointers(corpus: Corpus) -> Iterator[Finding]:
     """Fail the fact record reaching the change log other than as 'decided YYYY-MM-DD, see <change log home>'."""
     entry_dates = set(ENTRY_DATE.findall(corpus.text(home_of(corpus, "change"))))

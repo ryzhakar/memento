@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 PLUGIN_DEFAULT = Path(__file__).resolve().parent.parent / "plugin" / "config" / "default.yaml"
 
 
@@ -74,12 +76,21 @@ def test_a_project_declared_kind_beyond_the_known_ones_passes_the_structure_chec
     assert structure_disagreements(schema) == ["schema's own kind runbook lacks ['home']"]
 
 
-def test_a_schema_omitting_a_kind_memento_is_built_on_is_still_refused() -> None:
+@pytest.mark.parametrize("kind", ["charter", "schema", "map"])
+def test_a_schema_omitting_a_kind_every_project_needs_is_still_refused(kind: str) -> None:
     from memento.schema import structure_disagreements
 
     schema = yaml_schema()
-    del schema["kinds"]["fact"]
-    assert structure_disagreements(schema) == ["schema omits the kinds memento is built on: ['fact']"]
+    del schema["kinds"][kind]
+    assert structure_disagreements(schema) == [f"schema omits the kinds memento is built on: ['{kind}']"]
+
+
+def test_a_journal_kept_in_part_is_still_refused() -> None:
+    from memento.schema import structure_disagreements
+
+    schema = yaml_schema()
+    del schema["kinds"]["digest"]
+    assert structure_disagreements(schema) == ["schema omits the kinds memento is built on: ['digest']"]
 
 
 def yaml_schema() -> dict:

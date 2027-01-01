@@ -48,6 +48,7 @@ def report_refusal(message: str) -> None:
 def refusals_reported() -> Iterator[None]:
     """Turn a refusal, or a schema key the schema lacks, into its message on stderr and exit status 1."""
     from memento.findings import SchemaKeyError  # noqa: PLC0415 -- findings imports this package
+    from memento.schema import KNOWN_KINDS, SCHEMA_HOME  # noqa: PLC0415 -- schema imports this package
 
     try:
         yield
@@ -55,7 +56,11 @@ def refusals_reported() -> Iterator[None]:
         report_refusal(str(refusal))
         raise typer.Exit(REFUSED_EXIT_CODE) from refusal
     except SchemaKeyError as missing:
-        report_refusal(f"the schema does not declare the key {missing}; run `memento check` to see what it lacks")
+        kind = missing.args[0]
+        if kind in KNOWN_KINDS:
+            report_refusal(f"{SCHEMA_HOME} lists no kind '{kind}', so this project keeps no such record; to begin one, add the kind there, as the plugin's config/default.yaml shows it, its row in the map, and its file")
+        else:
+            report_refusal(f"the schema does not declare the key {missing}; run `memento check` to see what it lacks")
         raise typer.Exit(REFUSED_EXIT_CODE) from missing
 
 

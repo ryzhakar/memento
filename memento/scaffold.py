@@ -157,7 +157,8 @@ INIT_HELP = (
     "Write a new project's schema (.claude/memento.yaml, its project: block from the options and git) and the stub record "
     "of every kind, so 'memento check' passes once the files are committed. Reads git (the checkout's top level and branch). Writes the "
     "files and commits nothing. With --goal, the person's words stand in the charter as the first goal; without it the charter says "
-    "none is stated, and the pat-down skill has a session wait for one. Prints one path per file written, and on stderr those that git ignores. Refuses: a path that already exists, naming every one "
+    "none is stated, and the pat-down skill has a session wait for one. A project needs no kind but charter, schema and map: where another is of no use, take its block out of the "
+    "schema, its row out of the map, and its stub away. Prints one path per file written, and on stderr those that git ignores. Refuses: a path that already exists, naming every one "
     "present, before writing any; a goal without a dated ground; a directory that is not inside a git checkout."
 )
 

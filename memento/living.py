@@ -12,7 +12,7 @@ import yaml
 
 from memento import Environment, Refusal, announce, known_name, quiet_option, refusals_reported
 from memento.candidate import refuse_new_failures
-from memento.findings import DATE, SHA, Corpus, Finding, fail, warn
+from memento.findings import DATE, SHA, Corpus, Finding, fail, warn, where_kept
 from memento.git import untracked_files
 from memento.pointers import ground_findings, home_of
 from memento.project import config_space, journal_space, project_of, spec_archive_path, spec_path
@@ -47,7 +47,8 @@ DIRECTORY_MARK = "/"
 
 def in_record_space(schema: Schema, path: str) -> bool:
     """Whether a tracked path sits where only records, products and retired paths may live."""
-    in_docs = path.startswith(project_of(schema).record_space) and not path.startswith(journal_space(schema))
+    apart = journal_space(schema)
+    in_docs = path.startswith(project_of(schema).record_space) and not (apart is not None and path.startswith(apart))
     at_root = DIRECTORY_MARK not in path and path.endswith(".md")
     in_config = path.startswith(config_space(schema)) and path.count(DIRECTORY_MARK) == 1
     return in_docs or at_root or in_config
@@ -192,6 +193,7 @@ def labelled_lines(rule_lines: list[tuple[int, str]], width: int, labels: tuple[
     return body, []
 
 
+@where_kept("directive")
 def check_directives(corpus: Corpus) -> Iterator[Finding]:
     """Fail directive headings, rule ids, label lines, label values and grounds that break the schema's directive shape."""
     spec = corpus.schema["kinds"]["directive"]

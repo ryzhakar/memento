@@ -43,6 +43,8 @@ KNOWN_KINDS = (
     "archived",
 )
 
+REQUIRED_KINDS = ("charter", "schema", "map")
+
 EventKind = Literal["decision", "discovery", "commitment", "delegation", "receipt", "attenuation"]
 EVENTS_KIND = "events"
 DIGEST_KIND = "digest"
@@ -104,7 +106,8 @@ def structure_disagreements(schema: Schema) -> list[str]:
     declared_kinds = list(schema["kinds"])
     disagreements = []
     journal = keeps_journal(schema)
-    missing = [kind for kind in KNOWN_KINDS if kind not in declared_kinds and (journal or kind not in AGENT_KINDS)]
+    needed = (*REQUIRED_KINDS, *AGENT_KINDS) if journal else REQUIRED_KINDS
+    missing = [kind for kind in needed if kind not in declared_kinds]
     if missing:
         disagreements.append(f"schema omits the kinds memento is built on: {missing}")
     for kind in declared_kinds:

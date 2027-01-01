@@ -4,6 +4,7 @@ import fnmatch
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
+from functools import wraps
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, NamedTuple
 
@@ -152,6 +153,19 @@ def run_checks(corpus: Corpus, checks: Iterable[Check]) -> list[Finding]:
                 raise
             findings.append(fail(where.relative_to(corpus.root).as_posix(), "the record a declared kind needs is absent" if isinstance(absent, FileNotFoundError) else "memento reads one file at the home of this kind; it is a directory"))
     return findings
+
+
+def where_kept(*kinds: str) -> Callable[[Check], Check]:
+    """Make a check silent over a project whose schema leaves out one of the kinds it reads, which a small project may."""
+
+    def guard(check: Check) -> Check:
+        @wraps(check)
+        def guarded(corpus: Corpus) -> Iterator[Finding]:
+            return check(corpus) if all(kind in corpus.schema["kinds"] for kind in kinds) else iter(())
+
+        return guarded
+
+    return guard
 
 
 def split_entries(text: str) -> Iterator[tuple[int, str, list[str]]]:

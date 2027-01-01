@@ -91,13 +91,15 @@ Word every entry this procedure writes, the statement of the reader's condition 
 <write-the-configuration>
 Write the project's configuration file at `.claude/memento.yaml`, the shipped default's homes kept wherever the user changed none; never leave a project without one, since the tool refuses a project that has none.
 
-Write that file whole, carrying every kind with its home and its tier, the event kinds, the checking depths, and both forms; never write a part of it.
+Write that file whole, carrying the charter, the schema, and the map, and every further kind that this project has a use for, each with its home and its tier, the event kinds, the checking depths, and both forms; never write a part of it.
 
 Let that file stand in place of the shipped default entire; never fill a gap in one from the other.
 
 Let `schema-resolution` settle which schema is in force from here on; never resolve one by hand.
 
 If `uv` is available, `memento init` is the recommended way to start: it writes the configuration file, the charter stub, the map and a stub of every kind from the user's answers (`--person` with the handle they gave, `--code-root`, `--commit-type`, `--words`, `--ratified-on`, and, where they stated a goal, `--goal` with their own words, `--goal-ground` with who said them, when, and where they stand, and `--goal-evidence` where they named what shows it reached), refuses to overwrite anything, and commits nothing, so the project passes `memento check` once those files are committed. With `--no-journal` it leaves the journal to each agent's private store, as `schema-resolution` describes, where the person who decides on the shape of the records wants no agent's journal in the project. Without `uv`, write the same files from the shipped default.
+
+Take out of a small project each kind it has no use for, its block in the configuration file, its row in the map, and its stub together, and add it again when the first record of that kind is due; never keep an empty record that every newcomer then reads for nothing.
 
 Change only the homes the user chose to differ, then check the file; never leave a schema unchecked.
 </write-the-configuration>

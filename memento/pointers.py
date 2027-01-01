@@ -39,6 +39,9 @@ def root_alternation(roots: list[str]) -> str:
     return "|".join(re.escape(root.rstrip("/")) for root in roots)
 
 
+NOTHING = re.compile(r"(?!)")
+
+
 def path_token_pattern(schema: Schema) -> re.Pattern[str]:
     """The path tokens a record may carry: a pointer root or a journal-relative directory, then a path."""
     roots = root_alternation([*pointer_roots(schema), *journal_relative_prefixes(schema)])
@@ -53,11 +56,15 @@ def revision_pointer_pattern(schema: Schema) -> re.Pattern[str]:
 def heading_ref_pattern(schema: Schema) -> re.Pattern[str]:
     """A `<record> § <heading>` citation, the record named by its home's file stem."""
     stems = "|".join(re.escape(record_stem(schema, kind)) for kind in CITED_RECORD_KINDS if kind in schema["kinds"])
+    if not stems:
+        return NOTHING
     return re.compile(rf"({stems})(?:\.md)?`?\s*§\s*([^;,()\n`]+)")
 
 
 def rule_ref_pattern(schema: Schema) -> re.Pattern[str]:
-    """A citation of the directive record's rules by id."""
+    """A citation of the directive record's rules by id, which nothing matches where the project keeps no such record."""
+    if "directive" not in schema["kinds"]:
+        return NOTHING
     stem = re.escape(record_stem(schema, "directive"))
     return re.compile(rf"{stem}(?:\.md)?`?\)?\s+rules?\s+{RULE_LIST}")
 
@@ -124,10 +131,10 @@ def check_pointers(corpus: Corpus) -> Iterator[Finding]:
     """Fail every cross-record pointer, rule citation and path whose target is absent, uncommitted or out of bounds."""
     schema = corpus.schema
     record_files = {record_stem(schema, kind): home_of(corpus, kind) for kind in declared(corpus, CITED_RECORD_KINDS)}
-    directive_stem = record_stem(schema, "directive")
+    directive_stem = record_stem(schema, "directive") if "directive" in schema["kinds"] else None
     heading_ref, rule_ref = heading_ref_pattern(schema), rule_ref_pattern(schema)
     path_token, revision_pointer = path_token_pattern(schema), revision_pointer_pattern(schema)
-    rule_ids = set(re.findall(r"(?m)^### ([a-z0-9-]+)$", corpus.text(record_files[directive_stem])))
+    rule_ids = set(re.findall(r"(?m)^### ([a-z0-9-]+)$", corpus.text(record_files[directive_stem]))) if directive_stem is not None else set()
     tracked_set = set(corpus.tracked)
     retired = {entry["path"] for entry in corpus.schema.get("retired", [])}
     living = {home_of(corpus, kind) for kind in declared(corpus, LIVING_KINDS)}
