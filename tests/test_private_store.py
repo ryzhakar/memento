@@ -415,9 +415,29 @@ def test_what_was_taken_keeps_its_old_shape_and_the_newest_day_is_held_to_the_fo
 def test_the_stores_own_file_is_committed_with_the_journal_and_keeps_the_later_day(shared_project: Path, private: Path) -> None:
     (private / "memento-store.yaml").write_text("form: 1\nold_form_until:\n  other: 2026-01-01\n  tree: 2027-01-01\n", encoding="utf-8")
     memento(shared_project, private, "store", "take", LAB_EVENTS, f"{HISTORY}/2026-09-30/events.md")
-    assert yaml.safe_load((private / "memento-store.yaml").read_text(encoding="utf-8")) == {"form": 1, "old_form_until": {"other": "2026-01-01", "tree": "2027-01-01"}}
+    mark = yaml.safe_load((private / "memento-store.yaml").read_text(encoding="utf-8"))
+    assert (mark["form"], {project: str(day) for project, day in mark["old_form_until"].items()}) == (1, {"other": "2026-01-01", "tree": "2027-01-01"})
     committed = memento(shared_project, private, "commit", "my journal", "memento-store.yaml", f"{TAKEN}/2026-10-01/events-lab.md", f"{TAKEN}/2026-09-30/events.md")
     assert committed.exit_code == 0, committed.stderr
+
+
+def test_the_event_kinds_a_project_had_of_its_own_go_along(record_tree: Path, private: Path) -> None:
+    path = record_tree / SCHEMA_PATH
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+    schema["events"]["gate"] = "events"
+    path.write_text(yaml.safe_dump(schema, sort_keys=False), encoding="utf-8")
+    assert memento(record_tree, None, "events", "add", "self", "gate", "the gate holds").exit_code == 0
+    memento(record_tree, private, "store", "take")
+    assert yaml.safe_load((private / "memento-store.yaml").read_text(encoding="utf-8"))["event_kinds"] == {"tree": ["gate"]}
+    assert memento(record_tree, private, "events", "add", "self", "gate", "it still holds").exit_code == 0
+    assert str(private) not in memento(record_tree, private, "check").stdout
+
+
+def test_an_event_kind_nobody_declared_still_fails_in_a_store(record_tree: Path, private: Path) -> None:
+    memento(record_tree, private, "store", "take")
+    with (private / f"{TAKEN}/2026-10-01/events.md").open("a", encoding="utf-8") as file:
+        file.write("2026-10-01T19:00 | self | gate | nobody declared this\n")
+    assert "'gate' is not an event kind this schema declares" in memento(record_tree, private, "check").stdout
 
 
 def test_a_project_cloned_from_the_folder_it_stands_in_has_its_own_name(project: Path, private: Path) -> None:
@@ -565,3 +585,26 @@ def test_a_rule_moves_only_from_where_it_stands(project: Path, private: Path, tm
 def test_keeping_a_rule_needs_a_store(project: Path, tmp_path: Path) -> None:
     own_rule(project, tmp_path)
     assert refused(memento(project, None, "directive", "keep", "push-from-my-branch")) == "no private store is named; .memento-store or MEMENTO_STORE names one"
+
+
+def test_several_rules_move_in_one_call_or_none_does(project: Path, private: Path, tmp_path: Path) -> None:
+    own_rule(project, tmp_path)
+    first = next(rule for rule in rule_ids(project / RULES) if rule != "push-from-my-branch")
+    before = (project / RULES).read_text(encoding="utf-8")
+    assert "rule 'no-such-rule' is not in" in refused(memento(project, private, "directive", "keep", "push-from-my-branch", "no-such-rule"))
+    assert ((project / RULES).read_text(encoding="utf-8"), (private / JOB_RULES).exists()) == (before, False)
+    kept = memento(project, private, "directive", "keep", "push-from-my-branch", first)
+    assert (kept.exit_code, kept.stdout) == (0, f"{JOB_RULES}: push-from-my-branch\n{JOB_RULES}: {first}\n"), kept.stderr
+    assert rule_ids(private / JOB_RULES) == ["push-from-my-branch", first]
+    assert not {"push-from-my-branch", first} & set(rule_ids(project / RULES))
+
+
+def test_rules_stay_where_they_are_when_something_else_changes_the_record_meanwhile(project: Path, private: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    own_rule(project, tmp_path)
+
+    def changed_meanwhile(*_args: object) -> None:
+        (project / RULES).write_text((project / RULES).read_text(encoding="utf-8") + "\n", encoding="utf-8")
+
+    monkeypatch.setattr("memento.own_rules.refuse_new_failures", changed_meanwhile)
+    assert "changed while it was checked, so no rule was moved" in refused(memento(project, private, "directive", "keep", "push-from-my-branch"))
+    assert not (private / JOB_RULES).exists()

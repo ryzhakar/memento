@@ -6,7 +6,7 @@ import typer
 
 from memento import Environment, Refusal, announce, quiet_option, refusals_reported
 from memento.candidate import refuse_new_failures
-from memento.living import BLOCK_SEPARATOR, RULE_HEADER_LINE, block_span, directive_add, directive_corpus, directive_drop, directive_input, next_marker_after
+from memento.living import BLOCK_SEPARATOR, RULE_HEADER_LINE, block_span, directive_add, directive_corpus, directive_input, next_marker_after
 from memento.private import NAMES_ONE, JournalPlace, store_place
 
 RULES_PAGE = "rules.md"
@@ -35,20 +35,27 @@ def replace_page(place: JournalPlace, path: str, text: str) -> None:
         act.replace(path, text)
 
 
-def keep_rule(environment: Environment, rule_id: str, everywhere: bool) -> str:
-    """Move a rule from the project's directive record into the agent's own rules, its lines unchanged, and return the page's path."""
+def keep_rules(environment: Environment, rule_ids: list[str], everywhere: bool) -> str:
+    """Move rules from the project's directive record into the agent's own rules, their lines unchanged and the record checked once for all of them, and return the page's path."""
     place = store_place(environment, NO_STORE_NAMED)
     corpus, record, _width, _shape = directive_corpus(environment)
-    text = corpus.text(record)
-    start, end = block_span(text, rule_id, record)
-    held = page_holding(place, rule_id)
-    if held is not None:
-        raise Refusal(f"rule '{rule_id}' stands in {held} already; drop one of the two by hand")
+    found = corpus.text(record)
+    left, blocks = found, []
+    for rule_id in dict.fromkeys(rule_ids):
+        start, end = block_span(left, rule_id, record)
+        held = page_holding(place, rule_id)
+        if held is not None:
+            raise Refusal(f"rule '{rule_id}' stands in {held} already; drop one of the two by hand")
+        blocks.append(left[start:end].strip("\n"))
+        left = left[:start] + left[end:]
     path = own_page(place, "own" if everywhere else "notes")
-    before = page_text(place, path)
-    refuse_new_failures(environment, {record: text[:start] + text[end:]})
-    replace_page(place, path, (before.rstrip("\n") + BLOCK_SEPARATOR if before.strip() else "") + text[start:end].strip("\n") + "\n")
-    directive_drop(environment, rule_id)
+    before = page_text(place, path).rstrip("\n")
+    refuse_new_failures(environment, {record: left})
+    if (environment.store.root / record).read_text(encoding="utf-8") != found:
+        raise Refusal(f"{record} changed while it was checked, so no rule was moved; try again once nothing else writes in this checkout")
+    replace_page(place, path, BLOCK_SEPARATOR.join([*([before] if before else []), *blocks]) + "\n")
+    with environment.store.transaction() as act:
+        act.replace(record, left)
     return path
 
 
@@ -68,22 +75,22 @@ def share_rule(environment: Environment, rule_path: str) -> tuple[str, str]:
 
 
 KEEP_HELP = (
-    "Take a rule that binds you alone out of the project and into your private store, its lines unchanged: into projects/<name>/notes/rules.md, or with --everywhere into own/rules.md, which goes with you into "
-    "every project. The pat-down names both pages to be read. Prints '<page in the store>: <id>'. Refuses: no store named; the id does not exist; the rule is cited as a directive rule in a record or in tracked "
-    "code; a rule of that id stands in your store already."
+    "Take rules that bind you alone out of the project and into your private store, their lines unchanged, as many at once as you name: into projects/<name>/notes/rules.md, or with --everywhere into own/rules.md, which goes with you into "
+    "every project. The pat-down names both pages to be read. Prints one '<page in the store>: <id>' per rule. Refuses, moving none: no store named; an id that does not exist; a rule cited as a directive rule in a record or in tracked "
+    "code; a rule of that id in your store already; a directive record that something else changed meanwhile."
 )
 
 
 def keep(
     ctx: typer.Context,
-    rule_id: str = typer.Argument(..., help="The rule's id in the project."),
-    everywhere: bool = typer.Option(False, "--everywhere", help="The rule holds for you in every project, and not in this one alone."),
+    rule_ids: list[str] = typer.Argument(..., help="The ids of the rules in the project."),
+    everywhere: bool = typer.Option(False, "--everywhere", help="The rules hold for you in every project, and not in this one alone."),
     quiet: bool = quiet_option(),
 ) -> None:
-    """Move a rule from the project into the agent's own rules."""
+    """Move rules from the project into the agent's own rules."""
     with refusals_reported():
-        path = keep_rule(ctx.obj, rule_id, everywhere)
-    announce(f"{path}: {rule_id}", quiet)
+        path = keep_rules(ctx.obj, rule_ids, everywhere)
+    announce("\n".join(f"{path}: {rule_id}" for rule_id in dict.fromkeys(rule_ids)), quiet)
 
 
 SHARE_HELP = (
