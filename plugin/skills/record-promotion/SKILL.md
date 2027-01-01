@@ -23,6 +23,18 @@ Correct a record seated in the charter tier — rewriting it where it sits — t
 Leave every change to the charter, and to the goal — the purpose the charter sets — with the person who decides on it; never change either without their act.
 </settle-the-move>
 
+<sort-by-who-needs-it>
+Keep in the project only what somebody who joins it tomorrow, a person or another's agent, needs to use the thing or to change it rightly; never keep there what is doubtful, which stays your own.
+
+Split by that question what the project is for from what you are charged with in it, what binds everybody who changes it from how you work, what the thing is from what you found out about machines, people, and your tools, a decided design from all that came before the decision, and what changed for users and builders from how it came about; never take a whole kind of record for the project's.
+
+Write into the project anew, with its reason and without yourself, a rule of your own that should bind everybody, and take your own copy away; never copy it over as it stands.
+
+Take back out of the project, at each audit, a rule that binds you alone; never leave it there because it once stood there.
+
+If `uv` is available, `memento directive share` does the first of these moves and `memento directive keep` the second, where you have a private store. This is the recommended way.
+</sort-by-who-needs-it>
+
 <check-the-evidence>
 Open this gate when a claim — an assertion offered without verification — is nominated for the dossier; never open it for anything else.
 

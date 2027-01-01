@@ -8,7 +8,7 @@ from pathlib import Path
 
 import typer
 
-from memento import REFUSED_EXIT_CODE, Environment, Refusal, baseline, changelog, clock, commit, journal, journal_checks, living, measure, pointers, private, read, refusals_reported, scaffold, schema, tree_help
+from memento import REFUSED_EXIT_CODE, Environment, Refusal, baseline, changelog, clock, commit, journal, journal_checks, leaving, living, measure, own_rules, pointers, private, read, refusals_reported, scaffold, schema, tree_help
 from memento.findings import FAIL, Check
 from memento.git import git_exit_status
 from memento.measure.check import check_measurement_log
@@ -61,6 +61,9 @@ CHECKS: tuple[Check, ...] = (
 app = typer.Typer(name="memento", no_args_is_help=True, add_completion=False)
 for group_name, group in KIND_GROUPS.items():
     app.add_typer(group, name=group_name)
+living.directive_group.command("keep", help=own_rules.KEEP_HELP)(own_rules.keep)
+living.directive_group.command("share", help=own_rules.SHARE_HELP)(own_rules.share)
+private.store_group.command("leave", help=leaving.LEAVE_HELP)(leaving.leave)
 app.add_typer(private.store_group, name="store")
 app.command("commit", help=commit.COMMIT_HELP)(commit.commit)
 app.command("patdown", help=read.PATDOWN_HELP)(read.patdown)

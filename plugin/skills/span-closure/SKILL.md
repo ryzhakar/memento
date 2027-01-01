@@ -48,9 +48,9 @@ Replace a summary by a fuller summary through record-writing; never edit one in 
 </condense-what-the-stretch-carried>
 
 <give-the-project-what-is-its-own>
-Ask, where the journal lies in a private store, of each decision, discovery, and failure of this stretch of work whether it would still be true if somebody else did the work; never close with one unasked.
+Ask, where the journal lies in a private store, of each decision, discovery, and failure of this stretch of work whether somebody who joins the project tomorrow needs it, to use the thing or to change it rightly; never close with one unasked.
 
-Write what would still be true into the project's own records through record-promotion; never leave it in the store alone.
+Write what they need into the project's own records through record-promotion, without yourself in it; never leave it in the store alone, and never write there what is doubtful.
 
 Write a person's decision there with their handle and its date; never quote their words in the project.
 </give-the-project-what-is-its-own>

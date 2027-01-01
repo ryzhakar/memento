@@ -120,7 +120,7 @@ def test_patdown_measures_the_project_against_the_close_in_the_store(project: Pa
     later = commit_tree(project, "a later change")[:7]
     (project / "draft.txt").write_text("new\n", encoding="utf-8")
     report = memento(project, private, "patdown", now=LATER).stdout
-    assert f"\nstore   {private} (clean); it has no remote, so it is lost with this machine\n" in report
+    assert f"\nstore   {private} (clean); it has no remote\n" in report
     assert f"\nanomalies\ncommit  {later} a later change\ndirty   + draft.txt\ncheck   0 FAIL\n" in report
     assert "\nbaseline\n## Close — 2026-10-01T10:30\n" in report
 
@@ -376,7 +376,7 @@ def test_a_close_in_a_store_asks_what_belongs_to_the_project(project: Path, priv
     memento(project, private, "events", "add", "self", "commitment", "answer by noon")
     before = tree_bytes(private)
     assert refused(memento(project, private, "digest", "close", "s", "o", "n")) == (
-        "what would still be true if somebody else did this work belongs to the project; write it there and name each record that holds it with --shared, or say --shared none:\n"
+        "what somebody who joins this project tomorrow needs, to use it or to change it rightly, belongs to the project, and in doubt it stays yours; write it there without yourself and name each record that holds it with --shared, or say --shared none:\n"
         "2026-10-01T10:30 | self | decision | keep the verbs"
     )
     assert tree_bytes(private) == before
@@ -419,3 +419,63 @@ def test_a_long_span_is_asked_about_by_its_newest_lines(project: Path, private: 
 
 def test_a_project_that_keeps_its_journal_is_not_asked(record_tree: Path) -> None:
     assert refused(memento(record_tree, None, "digest", "close", "s", "o", "n", "--shared", "none")) == "this project keeps its journal itself; --shared is for a journal in a private store"
+
+
+RULES = "docs/conventions.md"
+JOB_RULES = "projects/tree/notes/rules.md"
+
+
+def rule_ids(path: Path) -> list[str]:
+    """The ids of the rules a page holds, in order."""
+    return [line.removeprefix("### ") for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("### ")]
+
+
+def own_rule(project: Path, tmp_path: Path) -> Path:
+    """A rule file for the project's conventions, its rule added there and committed."""
+    rule = tmp_path / "rule.yaml"
+    rule.write_text(yaml.safe_dump({"id": "push-from-my-branch", "heading": "pipeline code", "when": "pushing", "do": "push my branch", "ground": "owner ruling 2026-08-04"}), encoding="utf-8")
+    assert memento(project, None, "directive", "add", str(rule)).exit_code == 0
+    commit_tree(project, "a rule of one agent")
+    return rule
+
+
+def test_a_rule_of_one_agent_goes_from_the_project_into_its_store(project: Path, private: Path, tmp_path: Path) -> None:
+    own_rule(project, tmp_path)
+    block = (project / RULES).read_text(encoding="utf-8").split("### push-from-my-branch\n")[1].split("\n#")[0].strip()
+    others = [rule for rule in rule_ids(project / RULES) if rule != "push-from-my-branch"]
+    kept = memento(project, private, "directive", "keep", "push-from-my-branch")
+    assert (kept.exit_code, kept.stdout) == (0, f"{JOB_RULES}: push-from-my-branch\n"), kept.stderr
+    assert rule_ids(project / RULES) == others
+    assert f"### push-from-my-branch\n{block}\n" in (private / JOB_RULES).read_text(encoding="utf-8")
+    assert f"{private}/{JOB_RULES} (" in memento(project, private, "patdown").stdout
+
+
+def test_a_rule_that_holds_everywhere_goes_to_the_agents_own_pages(project: Path, private: Path, tmp_path: Path) -> None:
+    own_rule(project, tmp_path)
+    assert memento(project, private, "directive", "keep", "push-from-my-branch", "--everywhere").stdout == "own/rules.md: push-from-my-branch\n"
+    assert rule_ids(private / "own/rules.md") == ["push-from-my-branch"]
+
+
+def test_an_agents_rule_becomes_the_projects_written_anew(project: Path, private: Path, tmp_path: Path) -> None:
+    rule = own_rule(project, tmp_path)
+    memento(project, private, "directive", "keep", "push-from-my-branch")
+    rule.write_text(rule.read_text(encoding="utf-8").replace("push my branch", "push a branch and never main"), encoding="utf-8")
+    shared = memento(project, private, "directive", "share", str(rule))
+    assert (shared.exit_code, shared.stdout) == (0, f"{RULES}: push-from-my-branch\n"), shared.stderr
+    assert "push a branch and never main" in (project / RULES).read_text(encoding="utf-8")
+    assert rule_ids(private / JOB_RULES) == []
+
+
+def test_a_rule_moves_only_from_where_it_stands(project: Path, private: Path, tmp_path: Path) -> None:
+    rule = own_rule(project, tmp_path)
+    assert refused(memento(project, private, "directive", "keep", "no-such-rule")) == f"rule 'no-such-rule' is not in {RULES}"
+    assert refused(memento(project, private, "directive", "share", str(rule))) == "no rule 'push-from-my-branch' of your own stands in the store; 'memento directive add' writes a rule that is new"
+    memento(project, private, "directive", "keep", "push-from-my-branch")
+    memento(project, private, "directive", "add", str(rule))
+    assert refused(memento(project, private, "directive", "keep", "push-from-my-branch", "--everywhere")) == f"rule 'push-from-my-branch' stands in {JOB_RULES} already; drop one of the two by hand"
+    assert "push-from-my-branch" in rule_ids(project / RULES)
+
+
+def test_keeping_a_rule_needs_a_store(project: Path, tmp_path: Path) -> None:
+    own_rule(project, tmp_path)
+    assert refused(memento(project, None, "directive", "keep", "push-from-my-branch")) == "no private store is named; .memento-store or MEMENTO_STORE names one"

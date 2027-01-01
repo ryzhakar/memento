@@ -19,7 +19,7 @@ from memento.project import config_space, journal_space, project_of, spec_archiv
 from memento.schema import SCHEMA_HOME, Schema, home_pattern, load_corpus
 from memento.shapes import Shape, one_line, table_cell
 
-directive_group = typer.Typer(no_args_is_help=True, help="Directives: add a rule, replace one, set one of its labels or drop one.")
+directive_group = typer.Typer(no_args_is_help=True, help="Directives: add a rule, replace one, set one of its labels, drop one, keep one as your own or share one of your own.")
 results_group = typer.Typer(no_args_is_help=True, help="Results: add a contender's row, replace one, set one of its columns or drop one.")
 fact_group = typer.Typer(no_args_is_help=True, help="Capabilities: replace one exact passage.")
 string_recipes_group = typer.Typer(no_args_is_help=True, help="String-comparison recipes: replace one exact passage.")

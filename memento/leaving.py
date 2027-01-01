@@ -4,9 +4,10 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
 
+import typer
 import yaml
 
-from memento import Environment, Refusal
+from memento import Environment, Refusal, announce, quiet_option, refusals_reported
 from memento.candidate import failure_identities
 from memento.findings import normalized, run_checks, schema_mapping
 from memento.journal_spans import span_of, span_path
@@ -122,3 +123,18 @@ def leave_journal(environment: Environment) -> list[str]:
         for path, text in changes.items():
             act.replace(path, text)
     return list(changes)
+
+
+LEAVE_HELP = (
+    "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
+    "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
+    "verbs write to the store. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths and commits nothing. Refuses: a project that keeps no journal; no "
+    "store named; a journal file the store lacks or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
+)
+
+
+def leave(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
+    """Take the journal out of a project's schema and map."""
+    with refusals_reported():
+        changed = leave_journal(ctx.obj)
+    announce("\n".join(changed), quiet)

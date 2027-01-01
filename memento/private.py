@@ -20,7 +20,7 @@ from memento.scaffold import shipped_default
 from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, DIRECTORY_MARK, EVENTS_KIND, FAILURE_KIND, SCRATCH_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, keeps_journal, load_corpus, load_schema
 from memento.store import Store
 
-store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that keep none; take: copy a project's journal into it; leave: take the journal out of the project's schema and map.")
+store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that have none; take: copy a project's journal into it; leave: take the journal out of the project's schema and map.")
 
 STORE_FILE = ".memento-store"
 STORE_VARIABLE = "MEMENTO_STORE"
@@ -122,7 +122,7 @@ def store_state(place: JournalPlace, run_git: GitRunner) -> str:
     """The store's path, what it has not committed, and whether it has a remote."""
     dirty = found_head(run_git, place.root, history_directory(place.schema)).dirty
     state = f"{place.root} ({DIRTY_TREE}{DIRTY_PATH_SEPARATOR.join(dirty)})" if dirty else f"{place.root} ({CLEAN_TREE})"
-    return state if git_output(place.root, "remote").strip() else f"{state}; it has no remote, so it is lost with this machine"
+    return state if git_output(place.root, "remote").strip() else f"{state}; it has no remote"
 
 
 def store_place(environment: Environment, unnamed: str) -> JournalPlace:
@@ -214,7 +214,7 @@ def begin_store(path: Path, project: Path) -> None:
     help=(
         "Make a private store at a path: a new git repository with one committed file, memento-store.yaml, by which memento knows it. A project whose schema lists no events, digest and "
         "failure kinds then has its journal in the store, in projects/<the name of the project's remote, else of its folder>/journal/, once .memento-store at the top of its checkout, which git should ignore, or the "
-        "MEMENTO_STORE variable holds the path. Pages that go with the agent everywhere lie in own/, those on one job in projects/<name>/notes/, and the pat-down names both to be read. Where git has no name and address of yours for the whole machine, the store takes those of the project you stand in. Give the store a private remote of its own, or it is lost with its machine. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
+        "MEMENTO_STORE variable holds the path. Pages that go with the agent everywhere lie in own/, those on one job in projects/<name>/notes/, and the pat-down names both to be read. Where git has no name and address of yours for the whole machine, the store takes those of the project you stand in. A second copy of the store is worth having, since without one it is lost with its machine; memento says nothing of where. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
         "inside another repository; a commit git rejects."
     ),
 )
@@ -242,21 +242,3 @@ def take(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
     announce("\n".join(written), quiet)
     if not quiet:
         typer.echo(drafts, err=True)
-
-
-@store_group.command(
-    "leave",
-    help=(
-        "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
-        "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
-        "verbs write to the store. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths and commits nothing. Refuses: a project that keeps no journal; no "
-        "store named; a journal file the store lacks or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
-    ),
-)
-def leave(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
-    """Take the journal out of a project's schema and map."""
-    from memento.leaving import leave_journal  # noqa: PLC0415 -- leaving builds on this module
-
-    with refusals_reported():
-        changed = leave_journal(ctx.obj)
-    announce("\n".join(changed), quiet)

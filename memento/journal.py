@@ -89,7 +89,7 @@ ASKED_LINES = 20
 SHARED_LABEL = "shared"
 NOTHING_SHARED = "none"
 ASKS_WHAT_IS_SHARED = (
-    "what would still be true if somebody else did this work belongs to the project; write it there and name each record that holds it with --shared, or say --shared none:"
+    "what somebody who joins this project tomorrow needs, to use it or to change it rightly, belongs to the project, and in doubt it stays yours; write it there without yourself and name each record that holds it with --shared, or say --shared none:"
 )
 SPAN_HELP = "The span to act on: '<date>', '<date>-<suffix>', or a suffix alone for its newest span. Omitted, the span MEMENTO_SPAN names, else the one a .memento-span file names, else the only open span; required while several are open."
 BASELINE_SPAN_HELP = (

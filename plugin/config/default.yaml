@@ -22,8 +22,9 @@ kinds:
       finite goals only. Each prime directive: one bullet ending in `Ground:` and
       a person's dated statement or commit.
     admission: >
-      Written or directed by the person who decides on the standing rules; no
-      facts, no history. Corrected in place on their ruling.
+      Written or directed by the person who decides on the standing rules: what
+      the project is for and must not become; no facts, no history, and nothing
+      that one agent alone is charged with. Corrected in place on their ruling.
 
   frame:
     home: docs/ground-truth.md
@@ -53,8 +54,9 @@ kinds:
       commit SHA, record heading or a person's dated ruling, such as
       person:<handle>, YYYY-MM-DD.
     admission: >
-      Project-local rules, and project-local clarifications or extensions of
-      third-party instructions. Refuses what the system is (fact), incident
+      Rules that bind everybody who changes this project, clarifications or
+      extensions of third-party instructions among them. Refuses how one agent
+      works (its own private store), what the system is (fact), incident
       stories (failure, report), measurements (measurement), and knowledge
       homed elsewhere: upstream skills, manifestos, this schema.
 
@@ -122,7 +124,8 @@ kinds:
       docs/architecture_log.md", only where that entry exists.
     admission: >
       What the system is and does. Refuses edit narration, decision history,
-      process, status snapshots, and measurements (measurement).
+      process, status snapshots, measurements (measurement), and what one agent
+      found out about machines, people or its own tools.
 
 
 
