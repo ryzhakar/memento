@@ -286,6 +286,6 @@ def test_without_a_model_this_session_stays_as_given(record_tree: Path) -> None:
 
 
 def test_a_subagent_and_a_peer_are_actors_beside_the_older_agent_form(record_tree: Path) -> None:
-    for actor in ("subagent:dig-gym", "peer:trainer-u3", "agent:legacy"):
+    for actor in ("subagent:dig-notes", "peer:trainer-u3", "agent:legacy"):
         assert run_memento(record_tree, "events", "add", actor, "receipt", "reported").exit_code == 0
     assert run_memento(record_tree, "check").exit_code == 0
