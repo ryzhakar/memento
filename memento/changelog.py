@@ -307,7 +307,7 @@ def change_spec(environment: Environment) -> tuple[Path, Schema, str, ChangeShap
 
 
 def with_closing_seam(entry: ChangeEntry) -> ChangeEntry:
-    """The entry with the house's one-blank-line seam, now that it is no longer the log's last."""
+    """The entry with the one blank line that stands between entries, now that it is no longer the log's last."""
     if entry.trailing_blank_lines:
         return entry
     return replace(entry, trailing_blank_lines=CANONICAL_TRAILING_BLANK_LINES)
