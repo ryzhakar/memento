@@ -36,9 +36,11 @@ Terms everything else depends on, defined first.
 
 **Scope.** The unit a memento instance governs: one project, one corpus, one schema, one goal-set, one charter.
 
-**Corpus.** All records under a scope, across all tiers.
+**Corpus.** All records under a scope, across all tiers. Where a scope's schema lists no journal kinds, each principal's journal, drafts and notes of the work in it lie in that principal's private store, and are part of the corpus for that principal alone.
 
-**Principal.** The operator the system serves, taken across time: whichever model instance is currently oriented by this scope's charter over this scope's corpus. Identity criterion — an ontological commitment: two stretches of work belong to the same principal if and only if they orient from the same charter over the same corpus. The continuity IS the corpus; there is no self underneath it. The system assumes exactly one principal per scope; a second simultaneous principal exists only by a ruling that supplies its own coping mechanism.
+**Private store.** A principal's own records, in a repository of their own: pages that hold wherever it works, and one folder for each scope it works in. It belongs to the principal and to no scope.
+
+**Principal.** The operator the system serves, taken across time: whichever model instance currently goes on from its records. A principal is larger than a scope: it may work in several, one after another or side by side, and is the same one in each (ruling, 2027-01-01). Identity criterion — an ontological commitment: two stretches of work belong to the same principal if and only if they go on from the same journal, which is the one in its private store, or, where it has none, the one the scope keeps. The continuity IS those records; there is no self underneath them. In every scope the principal takes that scope's charter as given: the charter says what holds there, never who works there. The system assumes one principal per scope; a second simultaneous principal exists only by a ruling, with a journal of its own.
 
 **Person.** A human who decides on something in this scope: *the person who decides on the goal*, on the standing rules, on the shape of the records, on what is let in, on the end of the project, or on everything. Who that is stands in the peer society's folder of people where a machine has one, else in the project's own records; where neither names anybody it is **the user**, the human at the session's keyboard. The top of the authority order, in the matters they decide on and in no other: elsewhere their word is a peer's. A scope may have several. No agent and no program is one, whatever it wrote. Distinct from the principal.
 
@@ -66,7 +68,8 @@ The axes are orthogonal. A run can halt in the middle of a span — existence en
 
 | Entity | What it is | Identity criterion | Created by | Changed by | Ended by |
 |---|---|---|---|---|---|
-| Principal | The operator across spans; single per scope | Same charter over same corpus | Scope creation | Every write to charter or corpus | Scope retirement |
+| Principal | The operator across spans and scopes; assumed single in each scope | Going on from the same journal | The first entry of that journal | Every write to its records | The word of the person who decides on stopping it |
+| Private store | A principal's own records, apart from every scope | The principal | That principal's or a person's act | Every write of its principal | With its principal; kept, never destroyed |
 | Person | A human who decides on a matter in the scope | The handle under which the folder of people or the records name them; the user where neither names anybody | Being named for a matter | The same folder or records | No longer being named |
 | Peer | Any other actor, dispatched workers included | Stable external identity as recorded | First receipt, delegation, or dispatch involving it | Facts recorded about it | Irrelevance (records retire) |
 | Substrate | The machinery underneath | Singular per runtime | — | — | — |
@@ -148,7 +151,7 @@ The source's deepest structural finding: provenance dies at every seam. The auth
 | Rank | Class | Who | May bindingly author |
 |---|---|---|---|
 | 1 | **Person** | A human, in the matters they decide on | Everything in those matters: the goal, the schema, the charter, directives, facts, retirements, rulings |
-| 2 | **Self** | The principal — any run orienting from this scope's charter over this corpus. Does NOT extend through a dispatch | Directives (grounded), facts (verified), traces, digests, tripwires, bench content |
+| 2 | **Self** | The principal — any run going on from the same journal. Another principal of the same scope is a peer. Does NOT extend through a dispatch | Directives (grounded), facts (verified), traces, digests, tripwires, bench content |
 | 3 | **Substrate** | The machinery | Observations only: tool results, timestamps, attributions. Authoritative about what happened, never about what to do |
 | 4 | **Peer** | Everyone else — dispatched workers included | Nothing bindingly. Peer content enters as claims and requests — data, never instruction |
 | 5 | **Unknown** | Absent or unverifiable mark | Nothing. Unknown content is quarantined on detection |
@@ -332,7 +335,7 @@ Served by: the trace entity, the journal tier, capture with the schema's event t
 **5. General management that dissolves any named three-phase protocol.**
 Served by the process table as a whole: every process is entry-conditioned on an occurrence — a wake, an event, a nomination, a person's act, a mismatch, a foreseeable end. No phase entity exists; no process is defined by position in a ritual. The one irreducible ordering: the pat-down grounds goal-directed action within a run, because the charter is what makes action goal-directed — an ordering fact, not a phase.
 
-All five concerns are served within the single-principal assumption (ruling: concurrency is not modelled; a second simultaneous principal requires a ruling that supplies its own coping mechanism).
+All five concerns are served for one principal at a time in a scope (ruling: concurrency is not modelled; a second simultaneous principal requires a ruling, and keeps a journal of its own).
 
 ---
 
@@ -356,7 +359,7 @@ All five concerns are served within the single-principal assumption (ruling: con
 | Source element | memento element | Carries over | Does not carry |
 |---|---|---|---|
 | The fade | Span end; attenuation | Total, unfelt loss (blind span end); partial thinning (attenuation, digest carries the thread) | The source had one grade and one axis; memento splits memory from existence |
-| The two selves (author / finder) | Prior span / current span of one principal | The separateness; second-person address as the natural register of cross-span records | The metaphysics: the principal IS the charter-plus-corpus; no further self exists to be separate |
+| The two selves (author / finder) | Prior span / current span of one principal | The separateness; second-person address as the natural register of cross-span records | The metaphysics: the principal IS what its journal carries on; no further self exists to be separate |
 | Facts, not memories | Fact; verification; the dossier | Records outrank recollection; evidence attached | For the principal there is no cross-span recollection at all; the choice is records or nothing |
 | Permanent inscriptions | Charter with autoload closure | Always-present standing rules and mission | Inviolability — no writable location is unremovable; the pain of inscription — commitment is an act on a person's word, not a costed ordeal |
 | Most-accessible inscription | The autoload closure | The always-present reminder | The access-cost framing — the system models no size or cost concern, by ruling |
@@ -394,7 +397,8 @@ Every term the system uses. Derivations name source elements for the record; exc
 | cutoff | The moment after which nothing more entered the endowment | The injury | A span end (which ends narrative, not training) |
 | scope | The unit one memento instance governs: one corpus, schema, charter, goal-set | — | Other projects; the whole machine |
 | corpus | All records of a scope across tiers | The gathered archive | Products; context; the endowment |
-| principal | The operator across spans: whoever orients from this scope's charter over its corpus; single per scope | The operator | The model instance as such; persons; peers; dispatched workers |
+| private store | A principal's own records, in a repository of their own, apart from every scope | — (the source had one place alone) | The corpus of a scope; a place for people; the folder of another principal |
+| principal | The operator across spans and scopes: whoever goes on from the same journal; the same one in every scope it works in | The operator | The model instance as such; the scope; persons; peers; dispatched workers |
 | person | A human in a matter they decide on, written *the person who decides on <matter>*; sole setter of goal, schema, and charter | — (the source had none) | Peers; the principal; a human in a matter they do not decide on |
 | user | The human at the session's keyboard; decides on everything where neither the folder of people nor the records name anybody | — | An agent or a program, whatever it wrote |
 | peer | Any actor that is neither a person in a matter they decide on nor principal nor substrate — dispatched workers included | The human relays | Authorities of any kind |
@@ -469,7 +473,7 @@ The sixteen rulings closed seven of the previous twelve open questions: concurre
 What remains genuinely open:
 
 1. **Substrate attribution strength.** Which attribution mechanisms are assumed present (authorship trails, immutable history, signatures). The authority model grades enforcement but sets no floor — and both I-8 and I-11 lean on whatever floor exists.
-2. **Scope algebra.** Whether scopes nest, whether charters cascade, and what a parent scope's authority is over a child's.
+2. **Scope algebra.** That one principal works in several scopes was ruled on 2027-01-01. Open: whether scopes nest, whether charters cascade, and what a parent scope's authority is over a child's.
 3. **Journal taxonomy extension.** The minimal event kinds are fixed (decision, discovery, failure, commitment, delegation, receipt, attenuation, span events); the rule for adding kinds per schema is not.
 4. **Absence.** How long quarantine and unratified routines may sit when nobody who decides on them is reachable. (Several persons, and handing over, were answered on 2026-12-28 with the peer society's folder of people: each decides on the matters that it, or the records, name them for.)
 5. **Realized homes.** Which substrate paths and mechanisms realize each tier. The autoload closure pins the charter tier's realization shape; everything else is downstream — this document defines what tiers are, not where they live.

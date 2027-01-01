@@ -57,7 +57,9 @@ Keep a retired routine's text; never delete it.
 <retire-the-scope>
 Retire a scope on an explicit ruling; never on inference.
 
-End its principal, baseline, schema, map, and corpus together in that one act — the operator it ran under, the state it expected, its declared record shape, its index of records, and every record it holds; never end one of the five alone.
+End its baseline, schema, map, and corpus together in that one act — the state it expected, its declared record shape, its index of records, and every record it holds; never end one of the four alone.
+
+Let whoever worked in a retired scope go on with their own records, the folder for that scope in their private store among them; never end an operator with a project.
 
 Keep every record a retired scope held; never destroy one.
 </retire-the-scope>
