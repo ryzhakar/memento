@@ -19,7 +19,7 @@ Design of unbuilt work. Each point names what it rests on: P is a ruling of pers
 7. A project's config lists the project's kinds of record. If it lists journal kinds, they are written into the project, as today; if it lists none, they go to the store, and memento refuses them in the project. No project changes until it takes the journal kinds out. (S; alternative: a new key naming what is private)
 8. A single line is sorted as it is written, by one question: does somebody who joins the project tomorrow need it, to use the thing or to change it rightly? Only then does it belong to the project; in doubt it stays the agent's. Goals, rules, facts, plans and the change log are each split by that question. (P, 2027-01-01, heard by newcomers--identity)
 8a. A rule moves either way: `memento directive share` makes an agent's rule the project's, written anew, and `memento directive keep` takes back one that binds a single agent. (P, the same day)
-9. What an agent learns about the project goes into the project. Closing a stretch of work asks for it. (T)
+9. What an agent learns and a newcomer needs goes into the project. Closing a stretch of work asks for it. (T)
 10. A rule, a spec or a change carries the decision, the person's handle and the date, and quotes nobody. (P) Checking a person's words is the society's matter; a ground can name the address that the society gives them. (P)
 
 ## What memento then does

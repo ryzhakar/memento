@@ -22,8 +22,9 @@ kinds:
       finite goals only. Each prime directive: one bullet ending in `Ground:` and
       a person's dated statement or commit.
     admission: >
-      Written or directed by the person who decides on the standing rules; no
-      facts, no history. Corrected in place on their ruling.
+      Written or directed by the person who decides on the standing rules: what
+      the project is for and must not become; no facts, no history, and nothing
+      that one agent alone is charged with. Corrected in place on their ruling.
 
   frame:
     home: docs/ground-truth.md
@@ -54,8 +55,9 @@ kinds:
       commit SHA, record heading or a person's dated ruling, such as
       person:<handle>, YYYY-MM-DD.
     admission: >
-      Project-local rules, and project-local clarifications or extensions of
-      third-party instructions. Refuses what the system is (fact), incident
+      Rules that bind everybody who changes this project, clarifications or
+      extensions of third-party instructions among them. Refuses how one agent
+      works (its own private store), what the system is (fact), incident
       stories (failure, report), measurements (measurement), and knowledge
       homed elsewhere: upstream skills, manifestos, this schema.
 
@@ -124,7 +126,8 @@ kinds:
       docs/architecture_log.md", only where that entry exists.
     admission: >
       What the system is and does. Refuses edit narration, decision history,
-      process, status snapshots, and measurements (measurement).
+      process, status snapshots, measurements (measurement), and what one agent
+      found out about machines, people or its own tools.
 
   results:
     home: docs/results.md
@@ -216,85 +219,12 @@ kinds:
       Refuses the project's reading of them (fact or frame). Superseded on
       their word.
 
-  events:
-    home: docs/orchestration_log/history/{date}/events*.md
-    tier: journal
-    load: start
-    verification: witnessed
-    actors: ["person:<handle>", user, self, "subagent:<name>", "peer:<name>", "tool:<name>"]
-    format: >
-      One line per event: `YYYY-MM-DDTHH:MM | actor | kind | what`, actor one
-      of actors, kind an event kind below, times never decreasing. Span start
-      date names file and dates its first line; parallel session writes
-      events-<suffix>.md beside its session-<suffix>.md. Pat-down reads newest
-      file back to last span-event.
-    admission: >
-      Written when it happens. Never a rule, never a settled conclusion.
-
-  digest:
-    home: docs/orchestration_log/history/{date}/session*.md
-    tier: journal
-    load: start
-    verification: witnessed
-    close_labels: [HEAD, state, open, next]
-    close_label_width: 8
-    state_max_lines: 3
-    format: >
-      Ends in close block: `## Close — YYYY-MM-DDTHH:MM`, then one line per
-      close label, padded to close_label_width: HEAD (sha, clean | dirty:
-      paths), state (at most state_max_lines lines), open (waits, tripwires,
-      delegations, or none), next (first step). Pat-down reads newest close
-      block.
-    admission: The span's own narrative only; events go to events.
-
-  failure:
-    home: docs/orchestration_log/history/{date}/failures*.md
-    tier: journal
-    load: latent
-    verification: witnessed
-    entry_labels: [What happened, Mechanism, Correction]
-    format: >
-      `## <title>`, then one paragraph per entry label, in order, each opening
-      with label and colon; day's events carry a failure line pointing at each
-      entry.
-    admission: One entry per failure, written the day it is diagnosed.
-
-  report:
-    home: docs/orchestration_log/history/{date}/
-    tier: journal
-    load: latent
-    verification: witnessed
-    admission: >
-      Nothing stood at ratification on 2026-10-13, and nothing is admitted
-      after: span's other orchestration artifacts go to scratch
-      (memento/pointers.py:193-207). Declared because memento derives the
-      history directory from this home (memento/project.py:75-77).
-
-  scratch:
-    home: docs/orchestration_log/recon/{date}/
-    tier: bench
-    load: latent
-    disposable: true
-    verification: none
-    admission: Claims under verification, drafts, worker returns at claim grade. Gitignored; binds nothing.
-
   archived:
     home: docs/orchestration_log/archive/
     tier: archive
     load: latent
     verification: none
     admission: Records out of force and kept. Moved in, never out.
-
-events:
-  decision: events
-  discovery: events
-  commitment: events
-  delegation: events
-  receipt: events
-  attenuation: events
-  span-event: events
-  failure: failure
-  change: change
 
 token_estimate:
   tokens_per_word: 2.5
@@ -305,19 +235,12 @@ token_estimate:
     tokens_per_word.
 
 baseline: >
-  No baseline record. Expected state: newest session record's close block plus
-  events tail; pat-down measures found state against them.
-
-ratification: >
-  No record stood on 2026-10-13, the day before setup, so no date exempts any
-  file from the checks. A journal file dated on or before that day would be
-  exempt from the journal shape checks (memento/journal_checks.py:46-49) and
-  from history admission (memento/pointers.py:203); none exists.
+  No baseline record. Each agent's expected state is the close block of its own
+  last session, in its private store; pat-down measures found state against it.
 
 filing:
   - Living records (charter, frame, directive, fact, results, map, schema) hold only what is true now. Correct in place; never append corrections; never describe themselves; what a file is lives in map.
   - A fact goes to fact, a behaviour it triggers to directive. One piece of knowledge may yield one entry in each; neither restates the other.
-  - history/ holds dated journal records only. Transient orchestration artifacts go to recon/; session records point at recon paths, never copy them.
   - Authored prose has no hard line wrapping; tables, fenced blocks and field-aligned entries keep their breaks.
 
 verification_depths:
@@ -346,13 +269,15 @@ provenance_form:
   author_class: '"ruling" (a person; "owner ruling" until 2026-12-28), "measured" or "witnessed" (self), a tool name (substrate), "reported by <name>" (peer). No attributing word means unknown.'
   people: ryzhakar decides on everything here.
   example: '"— ruling, 2026-10-14, grounded on CLAUDE.md@<sha>"; "— measured, 2026-10-14".'
-  pointer_durability: Every path a mark names is committed, or commit SHA. recon/ carries no provenance.
+  pointer_durability: Every path a mark names is committed, or commit SHA.
 
 products:
   - path: README.md
     reason: The package readme named by pyproject.toml; users read it, records are not a human concern.
 
-retired: []
+retired:
+  - path: docs/orchestration_log/history/
+    reason: the journal went to its agents' private stores
 
 project:
   ratified_on: "2026-10-13"
@@ -364,6 +289,3 @@ project:
   measured_cli: memento/__main__.py
   commit_type: docs
   commit_subject_words: 9
-  journal_corrections:
-    - commit: c5bad0babfd9def22cbed277a594c9fa8639f1b7
-      ruling: docs/orchestration_log/history/2026-12-28/events.md 2026-12-28T22:13
