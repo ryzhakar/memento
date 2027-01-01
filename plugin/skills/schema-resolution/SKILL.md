@@ -55,7 +55,7 @@ Keep in the store's folder `own/` the pages that hold for you in every project, 
 
 Tell the person who decides on what leaves the machine that a store has no remote; never give it one without their word.
 
-If `uv` is available, `memento store init` makes a store, the journal verbs and `memento commit` find it by themselves, and `memento store take` copies into it the journal a project kept until now. This is the recommended way.
+If `uv` is available, `memento store init` makes a store, the journal verbs and `memento commit` find it by themselves, `memento store take` copies into it the journal a project kept until now, and `memento store leave` then takes the journal out of the project's schema and map, on the word of the person who decides on the shape of the records. This is the recommended way.
 </find-a-journal-the-project-does-not-keep>
 
 <check-every-record-against-the-schema>

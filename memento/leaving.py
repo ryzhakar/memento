@@ -1,0 +1,124 @@
+"""Take the journal out of a project whose agents keep it in private stores: the schema's journal kinds and the map's rows, every other line left as it stands."""
+
+from collections.abc import Iterable
+from dataclasses import replace
+from typing import Any
+
+import yaml
+
+from memento import Environment, Refusal
+from memento.candidate import failure_identities
+from memento.findings import normalized, run_checks, schema_mapping
+from memento.journal_spans import span_of, span_path
+from memento.living import home_of, map_rows
+from memento.private import NAMES_ONE, JournalPlace, journal_files, store_place
+from memento.project import history_directory
+from memento.schema import AGENT_KINDS, DIRECTORY_MARK, SCHEMA_HOME, Schema, agreeing_schema, keeps_journal, load_corpus, structure_disagreements
+
+type KeyPath = tuple[str, ...]
+
+REASON = "the journal went to its agents' private stores"
+BY_HAND = f"{SCHEMA_HOME} is written in a form memento does not edit; take the journal out of it by hand, as 'memento store take --help' says"
+
+
+def key_lines(text: str, wanted: KeyPath) -> tuple[int, int]:
+    """The lines a key and its value take in a YAML text, from the key's own line up to the next key's; blank lines and comments right above that next key stay with it."""
+    node, lines = yaml.compose(text), text.splitlines()
+    end = len(lines)
+    for depth, name in enumerate(wanted):
+        if not isinstance(node, yaml.MappingNode):
+            raise Refusal(BY_HAND)
+        starts = [key.start_mark.line for key, _value in node.value]
+        place = next(number for number, (key, _value) in enumerate(node.value) if key.value == name)
+        end = starts[place + 1] if place + 1 < len(starts) else end
+        if depth == len(wanted) - 1:
+            break
+        node = node.value[place][1]
+    while end > starts[place] + 1 and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
+        end -= 1
+    return starts[place], end
+
+
+def without_keys(text: str, unwanted: Iterable[KeyPath]) -> str:
+    """A YAML text without the lines of some keys, one blank line left where two would meet."""
+    for path in unwanted:
+        start, end = key_lines(text, path)
+        lines = text.splitlines(keepends=True)
+        if end < len(lines) and not lines[end].strip() and (start == 0 or not lines[start - 1].strip()):
+            end += 1
+        text = "".join(lines[:start] + lines[end:])
+    return text
+
+
+def with_retired(text: str, entry: dict[str, str]) -> str:
+    """A schema's text with one entry more under `retired`."""
+    item = [f"  - path: {entry['path']}\n", f"    reason: {entry['reason']}\n"]
+    if "retired" not in yaml.safe_load(text):
+        return text.rstrip("\n") + "\n\nretired:\n" + "".join(item)
+    start, end = key_lines(text, ("retired",))
+    lines = text.splitlines(keepends=True)
+    if not yaml.safe_load(text)["retired"]:
+        return "".join([*lines[:start], "retired:\n", *item, *lines[end:]])
+    indent = next(line for line in lines[start + 1 : end] if line.lstrip().startswith("- "))
+    shift = " " * (len(indent) - len(indent.lstrip()))
+    return "".join([*lines[:end], *(shift + line[2:] for line in item), *lines[end:]])
+
+
+def schema_without_journal(text: str, schema: Schema) -> tuple[str, list[str]]:
+    """The schema's text without its journal and with the old folder retired, and the kinds taken out; refused where the lines do not say what the schema then means."""
+    history = f"{history_directory(schema)}{DIRECTORY_MARK}"
+    gone = [kind for kind, spec in schema["kinds"].items() if kind in AGENT_KINDS or spec["home"].startswith(history)]
+    meant: dict[str, Any] = yaml.safe_load(text)
+    unwanted: list[KeyPath] = [("kinds", kind) for kind in gone]
+    unwanted += [path for path in (("events",), ("project", "journal_corrections")) if path[-1] in (meant if len(path) == 1 else meant["project"])]
+    entry = {"path": history, "reason": REASON}
+    for path in unwanted:
+        del (meant if len(path) == 1 else meant[path[0]])[path[-1]]
+    meant["retired"] = [*(meant.get("retired") or []), entry]
+    new = with_retired(without_keys(text, unwanted), entry)
+    try:
+        said = yaml.safe_load(new)
+    except yaml.YAMLError:
+        said = None
+    if said != meant:
+        raise Refusal(BY_HAND)
+    return new, gone
+
+
+def refuse_journal_left_behind(environment: Environment, schema: Schema, place: JournalPlace) -> None:
+    """Refuse while a journal file of the project is not in the store, whole from its first line on."""
+    root = environment.store.root
+    for kind, file in journal_files(root, schema):
+        path = normalized(file.relative_to(root))
+        span = span_of(schema, kind, path)
+        if span is None:
+            continue
+        kept = place.root / span_path(place.schema, kind, span)
+        if not kept.is_file() or not kept.read_text(encoding="utf-8").startswith(file.read_text(encoding="utf-8")):
+            raise Refusal(f"the private store lacks {path} as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand")
+
+
+def leave_journal(environment: Environment) -> list[str]:
+    """Take the journal out of the project's schema and map, its written files staying where they are, and return the two paths."""
+    schema = agreeing_schema(environment.store.root)
+    if not keeps_journal(schema):
+        raise Refusal("this project keeps no journal to leave")
+    place = store_place(environment, f"no private store is named; {NAMES_ONE}")
+    refuse_journal_left_behind(environment, schema, place)
+    corpus = load_corpus(environment.store.root)
+    new, gone = schema_without_journal(corpus.text(SCHEMA_HOME), schema)
+    map_path = home_of(corpus, "map")
+    unmapped = {number for number, _path, kind, _load, _purpose in map_rows(corpus, map_path) if kind in gone}
+    rows = "".join(line for number, line in enumerate(corpus.text(map_path).splitlines(keepends=True), 1) if number not in unmapped)
+    wanted = schema_mapping(yaml.safe_load(new))
+    changes = {SCHEMA_HOME: new, map_path: rows}
+    present = set(failure_identities(run_checks(corpus, environment.checks)))
+    faults = structure_disagreements(wanted) or [
+        f"{path}  {message}" for path, message in failure_identities(run_checks(replace(corpus.substituted(changes), schema=wanted), environment.checks)) if (path, message) not in present
+    ]
+    if faults:
+        raise Refusal(f"without its journal the project would fail: {'; '.join(dict.fromkeys(faults))}")
+    with environment.store.transaction() as act:
+        for path, text in changes.items():
+            act.replace(path, text)
+    return list(changes)

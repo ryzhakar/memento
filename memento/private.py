@@ -1,7 +1,7 @@
 """An agent's private store: a git repository of its own that holds the agent's journal of each project that keeps none."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -20,7 +20,7 @@ from memento.scaffold import shipped_default
 from memento.schema import DATE_PLACEHOLDER, DIGEST_KIND, DIRECTORY_MARK, EVENTS_KIND, FAILURE_KIND, SCRATCH_KIND, SEGMENT_WILDCARD, SPAN_KINDS, Schema, agreeing_schema, keeps_journal, load_corpus, load_schema
 from memento.store import Store
 
-store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that keep none; take: copy a project's journal into it.")
+store_group = typer.Typer(no_args_is_help=True, help="The private store: init: make the git repository that holds an agent's journal of the projects that keep none; take: copy a project's journal into it; leave: take the journal out of the project's schema and map.")
 
 STORE_FILE = ".memento-store"
 STORE_VARIABLE = "MEMENTO_STORE"
@@ -154,6 +154,13 @@ def wanted_span(text: str | None, environment: Environment) -> Span | None:
     return named_span(text, journal)
 
 
+def journal_files(root: Path, schema: Schema) -> Iterator[tuple[str, Path]]:
+    """Each file that lies where a project's journal kinds live, with its kind."""
+    for kind in SPAN_KINDS:
+        for file in sorted(root.glob(schema["kinds"][kind]["home"].replace(DATE_PLACEHOLDER, SEGMENT_WILDCARD))):
+            yield kind, file
+
+
 def take_journal(environment: Environment) -> tuple[list[str], str]:
     """Copy the project's journal files into its folder in the private store, returning the paths written there and where the drafts may go; the project's own stay as they are."""
     root = environment.store.root
@@ -165,11 +172,10 @@ def take_journal(environment: Environment) -> tuple[list[str], str]:
     if journal.exists():
         raise Refusal(f"{journal} holds a journal already; it is taken once")
     taken = {}
-    for kind in SPAN_KINDS:
-        for file in root.glob(schema["kinds"][kind]["home"].replace(DATE_PLACEHOLDER, SEGMENT_WILDCARD)):
-            span = span_of(schema, kind, normalized(file.relative_to(root)))
-            if span is not None:
-                taken[span_path(place.schema, kind, span)] = file.read_text(encoding="utf-8")
+    for kind, file in journal_files(root, schema):
+        span = span_of(schema, kind, normalized(file.relative_to(root)))
+        if span is not None:
+            taken[span_path(place.schema, kind, span)] = file.read_text(encoding="utf-8")
     with place.store.transaction() as act:
         for path in sorted(taken):
             act.replace(path, taken[path])
@@ -224,8 +230,8 @@ def init(ctx: typer.Context, path: str = typer.Argument(..., help="Where the sto
     "take",
     help=(
         "Copy the journal a project keeps, its events, session and failures files, into the project's folder in the private store, so that its agent goes on there where it was. Its drafts are not copied, since not all are worth keeping; stderr says where those still needed go. The project's own files stay, "
-        "and its verbs write to them until its schema leaves the journal out: take the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and project.journal_corrections "
-        "out of .claude/memento.yaml, take their rows out of the map, and list the old folder under retired, its path ending in '/'. The schema changes on the word of the person who decides on it. "
+        "and its verbs write to them until 'memento store leave' takes the journal out of its schema: the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
+        "project.journal_corrections, with their rows in the map, the old folder then standing under retired. "
         "Reads .claude/memento.yaml and the journal; prints one path per file written in the store and commits nothing. Refuses: a project that keeps no journal; no store named; a store that holds a journal of this project already."
     ),
 )
@@ -236,3 +242,21 @@ def take(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
     announce("\n".join(written), quiet)
     if not quiet:
         typer.echo(drafts, err=True)
+
+
+@store_group.command(
+    "leave",
+    help=(
+        "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
+        "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
+        "verbs write to the store. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths and commits nothing. Refuses: a project that keeps no journal; no "
+        "store named; a journal file the store lacks or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
+    ),
+)
+def leave(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
+    """Take the journal out of a project's schema and map."""
+    from memento.leaving import leave_journal  # noqa: PLC0415 -- leaving builds on this module
+
+    with refusals_reported():
+        changed = leave_journal(ctx.obj)
+    announce("\n".join(changed), quiet)

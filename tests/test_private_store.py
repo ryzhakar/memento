@@ -306,30 +306,55 @@ def test_init_without_a_journal_makes_a_project_that_passes_the_check_and_writes
 TAKEN = "projects/tree/journal"
 
 
-def leave_the_journal(root: Path) -> None:
-    """Take the journal kinds out of a project's schema and map, and retire the folder its written journal stays in."""
-    schema = yaml.safe_load((root / SCHEMA_PATH).read_text(encoding="utf-8"))
-    for kind in JOURNAL_KINDS:
-        del schema["kinds"][kind]
-    schema["kinds"].pop("report", None)
-    del schema["events"]
-    schema["retired"] = [*schema.get("retired", []), {"path": f"{HISTORY}/", "reason": "each agent keeps its own journal now"}]
-    (root / SCHEMA_PATH).write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    map_file = root / ".claude/memento-map.md"
-    map_file.write_text("".join(line for line in map_file.read_text(encoding="utf-8").splitlines(keepends=True) if "{date}" not in line), encoding="utf-8")
-
-
 def test_a_running_project_hands_its_journal_over_and_its_agent_goes_on_where_it_was(record_tree: Path, private: Path) -> None:
     taken = memento(record_tree, private, "store", "take")
     assert taken.exit_code == 0, taken.stderr
     assert taken.stdout.splitlines() == [f"{TAKEN}/2026-09-30/events.md", f"{TAKEN}/2026-09-30/failures.md", f"{TAKEN}/2026-09-30/session.md", f"{TAKEN}/2026-10-01/events.md"]
     assert (private / f"{TAKEN}/2026-09-30/session.md").read_bytes() == (record_tree / f"{HISTORY}/2026-09-30/session.md").read_bytes()
-    leave_the_journal(record_tree)
+    left = memento(record_tree, private, "store", "leave")
+    assert (left.exit_code, left.stdout) == (0, f"{SCHEMA_PATH}\n.claude/memento-map.md\n"), left.stderr
     commit_tree(record_tree, "each agent keeps its own journal")
     assert memento(record_tree, private, "check").stdout == "records: 0 FAIL, 0 WARN\n"
     assert memento(record_tree, private, "events", "add", "self", "decision", "going on").stdout.startswith(f"{TAKEN}/2026-10-01/events.md: ")
     report = memento(record_tree, private, "patdown").stdout
     assert "\nspan    2026-10-01 open since 2026-10-01T09:00\n" in report and "\nbaseline\n## Close — 2026-09-30T18:00\n" in report
+
+
+def test_leaving_takes_out_the_journal_alone_and_keeps_every_other_line(record_tree: Path, private: Path) -> None:
+    path = record_tree / SCHEMA_PATH
+    path.write_text("# first words\n" + path.read_text(encoding="utf-8").replace("\nevents:", "\n# of events\nevents:") + "# last words\n", encoding="utf-8")
+    commit_tree(record_tree, "words of a person")
+    before = path.read_text(encoding="utf-8")
+    memento(record_tree, private, "store", "take")
+    assert memento(record_tree, private, "store", "leave").exit_code == 0
+    after = path.read_text(encoding="utf-8")
+    old, new = yaml.safe_load(before), yaml.safe_load(after)
+    assert set(old["kinds"]) - set(new["kinds"]) == {kind for kind, spec in old["kinds"].items() if spec["home"].startswith((f"{HISTORY}/", "docs/orchestration_log/recon/"))}
+    assert "events" not in new and new["retired"][-1]["path"] == f"{HISTORY}/"
+    assert after.startswith("# first words\n") and after.endswith("# last words\n")
+    added = [line for line in after.splitlines() if line not in before.splitlines()]
+    assert len(added) <= 3, added
+
+
+def test_leaving_waits_until_the_store_holds_the_whole_journal(record_tree: Path, private: Path) -> None:
+    lacking = f"the private store lacks {HISTORY}/2026-09-30/events.md as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand"
+    assert refused(memento(record_tree, private, "store", "leave")) == lacking
+    memento(record_tree, private, "store", "take")
+    with (record_tree / f"{HISTORY}/2026-10-01/events.md").open("a", encoding="utf-8") as file:
+        file.write("2026-10-01T18:00 | self | decision | written here after the taking\n")
+    assert refused(memento(record_tree, private, "store", "leave")) == lacking.replace("2026-09-30", "2026-10-01")
+    assert "events:" in (record_tree / SCHEMA_PATH).read_text(encoding="utf-8")
+
+
+def test_leaving_twice_is_refused(project: Path, private: Path) -> None:
+    assert refused(memento(project, private, "store", "leave")) == "this project keeps no journal to leave"
+
+
+def test_a_schema_written_in_one_line_is_left_to_the_hand(record_tree: Path, private: Path) -> None:
+    path = record_tree / SCHEMA_PATH
+    path.write_text(yaml.safe_dump(yaml.safe_load(path.read_text(encoding="utf-8")), default_flow_style=True, width=10**6), encoding="utf-8")
+    memento(record_tree, private, "store", "take")
+    assert "by hand" in refused(memento(record_tree, private, "store", "leave"))
 
 
 def test_a_journal_is_taken_once(record_tree: Path, private: Path) -> None:
