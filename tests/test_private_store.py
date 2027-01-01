@@ -678,3 +678,32 @@ def test_a_map_row_of_a_kind_the_schema_left_out_is_still_told(project: Path) ->
     without_kinds(project, "fact")
     (project / ".claude/memento-map.md").write_text(table, encoding="utf-8")
     assert "kind 'fact' is not declared in the schema" in memento(project, None, "check").stdout
+
+
+def test_a_record_given_up_with_its_kind_commits_beside_the_schema(project: Path) -> None:
+    schema, table = project / SCHEMA_PATH, project / ".claude/memento-map.md"
+    declared = yaml.safe_load(schema.read_text(encoding="utf-8"))
+    home = declared["kinds"].pop("fact")["home"]
+    schema.write_text(yaml.safe_dump(declared, sort_keys=False), encoding="utf-8")
+    table.write_text("".join(line for line in table.read_text(encoding="utf-8").splitlines(keepends=True) if "| fact |" not in line), encoding="utf-8")
+    (project / home).unlink()
+    git(project, "config", "user.name", "a")
+    git(project, "config", "user.email", "a@example.com")
+    done = memento(project, None, "commit", "no facts here", SCHEMA_PATH, ".claude/memento-map.md", home)
+    assert done.exit_code == 0, done.stderr
+    assert home in done.stdout
+
+
+def test_a_deleted_file_that_never_was_a_record_is_still_refused(project: Path) -> None:
+    code = project / "stray.txt"
+    code.write_text("x\n", encoding="utf-8")
+    commit_all(project)
+    code.unlink()
+    assert "stray.txt is not a record; commit it with its code" in refused(memento(project, None, "commit", "gone", "stray.txt"))
+
+
+def test_a_file_left_standing_without_its_kind_is_still_refused(project: Path) -> None:
+    rules = (project / RULES).read_text(encoding="utf-8")
+    without_kinds(project, "directive")
+    (project / RULES).write_text(rules, encoding="utf-8")
+    assert f"{RULES} is not a record" in refused(memento(project, None, "commit", "rules", RULES))

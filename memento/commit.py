@@ -5,17 +5,18 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+import yaml
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from memento import Environment, Refusal, announce, construct, quiet_option, refusals_reported
-from memento.findings import FAIL, Check, Corpus, Finding, normalized, run_checks
-from memento.git import git_exit_status, git_output, tracks
+from memento.findings import FAIL, Check, Corpus, Finding, normalized, run_checks, schema_mapping
+from memento.git import file_at_head, git_exit_status, git_output, tracks
 from memento.journal_checks import JOURNAL_CHECKS
 from memento.journal_shapes import visible_single_line
 from memento.journal_spans import Span, span_files, span_of, span_or_file
 from memento.private import JournalPlace, private_journal, wanted_span
 from memento.project import Project, project_of
-from memento.schema import SCRATCH_KIND, SPAN_KINDS, Schema, agreeing_schema, kind_for
+from memento.schema import SCHEMA_HOME, SCRATCH_KIND, SPAN_KINDS, Schema, agreeing_schema, kind_for
 from memento.store import record_lock, refuse_worktree
 
 KINDS_NO_VERB_WRITES = ("label_audit", "label_defects", "report")
@@ -24,7 +25,7 @@ COMMIT_HELP = (
     "checkout the command runs in, a linked worktree included (there, journal files of one suffixed span only), with the one-line message "
     "'<commit_type>: <subject>' and no body, the type and the subject's word cap read from the schema's project "
     "block. Journal files of a project that keeps none, and the agent's drafts and pages, are committed in the private store they lie in, apart from the project's records. Reads .claude/memento.yaml, every record, and git; prints '<short sha> <commit_type>: <subject>' and one "
-    "line per path; a deleted or moved record is named by its old path as by its new. Refuses: a folder; a path no record kind covers, a scratch path of the project or a product path; a record of a kind no "
+    "line per path; a deleted or moved record is named by its old path as by its new, and a record given up together with its kind is named beside the schema. Refuses: a folder; a path no record kind covers, a scratch path of the project or a product path; a record of a kind no "
     "memento verb writes (label_audit, label_defects, report); a path with no change; a subject over the cap or of "
     "more than one line; any FAIL finding, the named paths counted as committed, though journal files named alone, and the files of a private store, are refused for a FAIL of their own only, and one elsewhere is told on stderr; in a linked worktree, a journal file of the main span, or of several "
     "spans; with --span, a journal file of another span; with --fold, a HEAD on a remote branch or one that "
@@ -83,10 +84,20 @@ def refuse_paths_outside_span(schema: Schema, span: Span | None, records: list[s
             raise Refusal(f"{path} is outside span {span.name}'s own files: {', '.join(sorted(own_files))}")
 
 
+def left_with_its_kind(place: JournalPlace, path: str) -> bool:
+    """Whether a path is gone from the working tree, and its kind from the schema, while HEAD's schema still covers it: a record the project gives up together with its kind."""
+    if (place.root / path).exists() or kind_for(place.schema, path) is not None:
+        return False
+    held = file_at_head(place.root, SCHEMA_HOME)
+    return held is not None and kind_for(schema_mapping(yaml.safe_load(held)), path) is not None
+
+
 def refuse_unwritten_path(place: JournalPlace, path: str) -> None:
     """Refuse a path that is not committed as a record: a folder, no record at all, the project's scratch, or a kind closed to every verb; a private store keeps its drafts."""
     if (place.root / path).is_dir():
         raise Refusal(f"{path} is a folder; name each file in it")
+    if left_with_its_kind(place, path):
+        return
     kind = kind_for(place.schema, path)
     if kind is None or (kind == SCRATCH_KIND and not place.private):
         raise Refusal(f"{path} is not a record; commit it with its code")
