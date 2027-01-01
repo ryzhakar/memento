@@ -41,3 +41,10 @@ FROM → TO:     Every project kept its agents' journal, session notes and draft
 WHY:           The diary of an agent lay open in public repositories, and an agent is larger than a single project (ruling of person:ryzhakar, 2027-01-01, heard by newcomers--identity).
 INVALIDATES:   Every note that the journal must lie in the project, that the schema must list events, digest, failure and scratch, and that a retired project ends its operator. A project that lists the journal kinds works as before.
 EVIDENCE:      tests/test_private_store.py; released in v0.17.0.
+
+## 2027-01-01 — A project keeps only what a newcomer to it needs
+KIND:          runnable
+FROM → TO:     A whole kind of record belonged to the project, and a rule of one agent stood among the project's → each kind is split by one question, whether somebody who joins tomorrow needs the sentence to use the thing or to change it rightly, and in doubt it leaves; `directive keep` and `directive share` move a rule either way, `store leave` takes the journal out of a schema and a map, and the pat-down says that a store has no remote without calling it lost.
+WHY:           The line of the first draft left too much in the project, its agent's own rules above all (ruling of person:ryzhakar, 2027-01-01, heard by newcomers--identity).
+INVALIDATES:   The question at a close in a store, whether a line would still be true if somebody else did the work; every note that the journal kinds are taken out of a schema by hand; every demand that a store has a remote.
+EVIDENCE:      tests/test_private_store.py; released in v0.18.0.
