@@ -109,7 +109,7 @@ def lines_on_old_folders(path: str, text: str, folders: list[str]) -> list[str]:
 
 
 def leave_journal(environment: Environment, others: bool = False) -> tuple[list[str], list[str]]:
-    """Take the journal out of the project's schema and map, its written files staying where they are, and return the two paths and the lines that still speak of its folders."""
+    """Take the journal out of the project's schema and map, its written files staying where they are, and return the paths changed and the lines that still speak of its folders."""
     schema = agreeing_schema(environment.store.root)
     if not keeps_journal(schema):
         raise Refusal("this project keeps no journal to leave")
@@ -118,10 +118,11 @@ def leave_journal(environment: Environment, others: bool = False) -> tuple[list[
     corpus = load_corpus(environment.store.root)
     new, gone = schema_without_journal(corpus.text(SCHEMA_HOME), schema)
     map_path = home_of(corpus, "map")
-    unmapped = {number for number, _path, kind, _load, _purpose in map_rows(corpus, map_path) if kind in gone}
-    rows = "".join(line for number, line in enumerate(corpus.text(map_path).splitlines(keepends=True), 1) if number not in unmapped)
     wanted = schema_mapping(yaml.safe_load(new))
-    changes = {SCHEMA_HOME: new, map_path: rows}
+    changes = {SCHEMA_HOME: new}
+    if corpus.exists(map_path):
+        unmapped = {number for number, _path, kind, _load, _purpose in map_rows(corpus, map_path) if kind in gone}
+        changes[map_path] = "".join(line for number, line in enumerate(corpus.text(map_path).splitlines(keepends=True), 1) if number not in unmapped)
     present = set(failure_identities(run_checks(corpus, environment.checks)))
     faults = structure_disagreements(wanted) or [
         f"{path}  {message}" for path, message in failure_identities(run_checks(replace(corpus.substituted(changes), schema=wanted), environment.checks)) if (path, message) not in present
@@ -138,7 +139,7 @@ def leave_journal(environment: Environment, others: bool = False) -> tuple[list[
 LEAVE_HELP = (
     "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
     "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
-    "verbs of everybody who works here write to a store of their own, and whoever has not taken their files yet still can. It changes the schema for everybody who works here, so let them know first; where a person keeps the schema's shape to themselves, run it on their word. Prints the two paths, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
+    "verbs of everybody who works here write to a store of their own, and whoever has not taken their files yet still can. It changes the schema for everybody who works here, so let them know first; where a person keeps the schema's shape to themselves, run it on their word. Prints the paths changed, the map's only where there is a map, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
     "store named; a journal file the store lacks, unless --others says that such files are other agents', or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
 )
 

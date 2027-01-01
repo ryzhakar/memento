@@ -452,6 +452,20 @@ def test_a_file_is_taken_once_and_only_from_the_journal(shared_project: Path, pr
     assert refused(memento(shared_project, private, "store", "take", LAB_EVENTS)) == f"{private}/{TAKEN}/2026-10-01/events-lab.md is there already; a journal file is taken once"
 
 
+def test_a_project_without_a_map_lets_its_journal_go_too(record_tree: Path, private: Path) -> None:
+    (record_tree / ".claude/memento-map.md").unlink()
+    commit_all(record_tree)
+    memento(record_tree, private, "store", "take")
+    left = memento(record_tree, private, "store", "leave")
+    assert (left.exit_code, left.stdout) == (0, f"{SCHEMA_PATH}\n"), left.stderr
+    assert not (record_tree / ".claude/memento-map.md").exists()
+
+
+def test_a_verb_whose_file_is_absent_is_refused_and_ends_in_no_traceback(project: Path, private: Path) -> None:
+    (project / RULES).unlink()
+    assert f"{RULES} does not exist, and this verb reads it" in refused(memento(project, private, "directive", "drop", "a-rule"))
+
+
 def test_leaving_twice_is_refused(project: Path, private: Path) -> None:
     assert refused(memento(project, private, "store", "leave")) == "this project keeps no journal to leave"
 

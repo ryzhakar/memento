@@ -62,6 +62,9 @@ def refusals_reported() -> Iterator[None]:
         else:
             report_refusal(f"the schema does not declare the key {missing}; run `memento check` to see what it lacks")
         raise typer.Exit(REFUSED_EXIT_CODE) from missing
+    except FileNotFoundError as absent:
+        report_refusal(f"{absent.filename} does not exist, and this verb reads it; run `memento check` to see what else is absent")
+        raise typer.Exit(REFUSED_EXIT_CODE) from absent
 
 
 def construct[Model: BaseModel](model: type[Model], **fields: object) -> Model:
