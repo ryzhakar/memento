@@ -1,6 +1,7 @@
 """Without uv the plugin says so and sends the agent to the skills' steps."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -90,6 +91,48 @@ def test_the_launcher_installs_again_when_its_python_is_gone(home: Path) -> None
     python.symlink_to(home / "no-such-python")
     assert run_script("bin/memento", "check", home=home).returncode == 0
     assert len(uv_calls(home)) == 2
+
+
+def installed(home: Path, version: str, *, days_ago: float, used_days_ago: float | None = None) -> Path:
+    """An installed release as an earlier call left it, its folder and its mark of use as old as said."""
+    folder = home / ".cache/memento" / version
+    (folder / "tools/memento").mkdir(parents=True)
+    if used_days_ago is not None:
+        (folder / "used").touch()
+        os.utime(folder / "used", (time.time() - used_days_ago * 86400,) * 2)
+    os.utime(folder, (time.time() - days_ago * 86400,) * 2)
+    return folder
+
+
+def test_a_new_release_clears_away_those_unused_for_a_day_and_nothing_else(home: Path) -> None:
+    idle = installed(home, "0.1.0", days_ago=3)
+    idle_since = installed(home, "0.1.1", days_ago=9, used_days_ago=3)
+    fresh = installed(home, "0.1.2", days_ago=0.1)
+    in_use = installed(home, "0.1.3", days_ago=9, used_days_ago=0.1)
+    foreign = home / ".cache/memento/1.2.3"
+    (foreign / "notes").mkdir(parents=True)
+    named = home / ".cache/memento/keep"
+    named.mkdir()
+    for folder in (foreign, named):
+        os.utime(folder, (time.time() - 9 * 86400,) * 2)
+    assert run_script("bin/memento", "check", home=home).returncode == 0
+    assert [folder.exists() for folder in (idle, idle_since, fresh, in_use, foreign, named)] == [False, False, True, True, True, True]
+
+
+def test_a_call_marks_its_release_as_used_and_clears_nothing_once_installed(home: Path) -> None:
+    run_script("bin/memento", "check", home=home)
+    [mark] = home.glob(".cache/memento/*/used")
+    os.utime(mark, (0, 0))
+    idle = installed(home, "0.1.0", days_ago=3)
+    assert run_script("bin/memento", "check", home=home, NO_NETWORK="1").returncode == 0
+    assert mark.stat().st_mtime > time.time() - 60
+    assert idle.exists()
+
+
+def test_a_release_that_cannot_be_fetched_clears_nothing(home: Path) -> None:
+    idle = installed(home, "0.1.0", days_ago=3)
+    assert run_script("bin/memento", "check", home=home, NO_NETWORK="1").returncode == 1
+    assert idle.exists()
 
 
 def test_the_launcher_says_so_when_its_release_cannot_be_fetched(home: Path) -> None:
