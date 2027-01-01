@@ -1,6 +1,7 @@
 """Without uv the plugin says so and sends the agent to the skills' steps."""
 
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -48,7 +49,7 @@ sleep "${SLOW_LINE:-0}"
 [ -z "${NO_NETWORK:-}" ] || { echo "error: could not connect" >&2; exit 2; }
 mkdir -p "$UV_TOOL_DIR/memento/bin" "$UV_TOOL_BIN_DIR"
 ln -sfn /bin/sh "$UV_TOOL_DIR/memento/bin/python"
-printf '#!/bin/bash\\necho "ran $*" utf8=$PYTHONUTF8\\n' > "$UV_TOOL_BIN_DIR/memento"
+printf '#!/bin/bash\\nsleep "${SLOW_TOOL:-0}"\\necho "ran $*" utf8=$PYTHONUTF8\\n' > "$UV_TOOL_BIN_DIR/memento"
 chmod +x "$UV_TOOL_BIN_DIR/memento"
 """
 
@@ -105,16 +106,38 @@ def test_the_session_hook_tries_a_failing_launcher_once(project: Path, home: Pat
     assert len(uv_calls(home)) == 1
 
 
+def test_the_session_hook_ends_well_before_claude_code_drops_it() -> None:
+    timeout = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
+    [limit] = re.findall(r"MEMENTO_START_SECONDS:-(\d+)", (PLUGIN / "hooks/session-start.sh").read_text())
+    assert int(limit) <= timeout - 5
+
+
+def test_the_session_hook_prints_the_measure_and_the_verbs(project: Path, home: Path) -> None:
+    done = run_script("hooks/session-start.sh", home=home, CLAUDE_PROJECT_DIR=str(project))
+    assert "memento patdown:\nran patdown utf8=1\n" in done.stdout
+    assert "memento verbs:" in done.stdout
+    assert "has not answered" not in done.stdout
+
+
 def test_the_session_hook_ends_in_time_on_a_slow_line_and_the_fetch_goes_on(project: Path, home: Path) -> None:
     started = time.monotonic()
-    done = run_script("hooks/session-start.sh", home=home, CLAUDE_PROJECT_DIR=str(project), SLOW_LINE="8")
-    timeout = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
-    assert time.monotonic() - started < timeout - 2
+    done = run_script("hooks/session-start.sh", home=home, CLAUDE_PROJECT_DIR=str(project), MEMENTO_START_SECONDS="1", SLOW_LINE="4")
+    assert time.monotonic() - started < 3.5
     assert "memento:init" in done.stdout
-    assert "still being fetched" in done.stdout
+    assert "has not answered" in done.stdout
     while not list(home.glob(".cache/memento/*/bin/memento")):
         assert time.monotonic() - started < 30, "the fetch did not go on after the hook ended"
         time.sleep(0.1)
+
+
+def test_the_session_hook_keeps_its_reminder_when_an_installed_tool_is_slow(project: Path, home: Path) -> None:
+    run_script("bin/memento", "check", home=home)
+    started = time.monotonic()
+    done = run_script("hooks/session-start.sh", home=home, CLAUDE_PROJECT_DIR=str(project), MEMENTO_START_SECONDS="3", SLOW_TOOL="2")
+    assert time.monotonic() - started < 3.9, "help ended in time and patdown did not: the hook waited for it"
+    assert "memento:init" in done.stdout
+    assert "has not answered" in done.stdout
+    assert "fetched" not in done.stdout.split("has not answered")[0]
 
 
 def test_every_skill_naming_a_verb_frames_it_as_an_option_where_uv_is_available() -> None:
@@ -125,8 +148,6 @@ def test_every_skill_naming_a_verb_frames_it_as_an_option_where_uv_is_available(
 
 
 def test_every_verb_a_skill_names_exists_in_the_tool() -> None:
-    import re
-
     import click
     import typer.main
 
