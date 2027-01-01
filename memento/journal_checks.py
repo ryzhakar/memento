@@ -1,15 +1,17 @@
 """The journal's record checks: each record's shape, the files that must agree, and the history that is only ever appended."""
 
+from collections import Counter
 from collections.abc import Iterator
 from functools import wraps
+from itertools import groupby
 from pathlib import PurePosixPath
 
 from memento import Refusal
 from memento.actor import Owner, Person, User, parse_actor
 from memento.clock import minute
 from memento.findings import Check, Corpus, Finding, fail, split_entries
-from memento.git import is_ancestor
-from memento.journal_git import HistoryStart, history_start, lines_removed_since
+from memento.git import file_at, is_ancestor
+from memento.journal_git import HistoryStart, RemovedLine, history_start, lines_removed_since
 from memento.journal_shapes import (
     ROUTED_EVENT_KINDS,
     ACTOR_FIELD,
@@ -45,7 +47,7 @@ from memento.schema import DIGEST_KIND, EVENTS_KIND, FAILURE_KIND, SCHEMA_HOME, 
 SHORT_SHA_WIDTH = 8
 DECISION_EVENT = "decision"
 CORRECTION_WAY = (
-    f"; where a person ruled it, list it under project.journal_corrections in {SCHEMA_HOME}: "
+    f"; a new commit that puts the line back where it stood, letter for letter, ends this; where a person ruled it, list it under project.journal_corrections in {SCHEMA_HOME}: "
     "commit <full sha>, ruling <events path> <minute of their decision line>"
 )
 SPAN_FILE_PATTERNS = ((EVENTS_KIND, "events*.md"), (DIGEST_KIND, "session*.md"), (FAILURE_KIND, "failures*.md"))
@@ -184,11 +186,35 @@ def check_journal_history(corpus: Corpus) -> Iterator[Finding]:
         yield from alternation_findings(corpus, start)
 
 
+def lines_at(corpus: Corpus, revision: str, path: str) -> list[str]:
+    """The lines a revision holds at a path, none where it holds no such file."""
+    return (file_at(corpus.root, revision, path) or b"").decode("utf-8").splitlines()
+
+
+def lines_still_lost(corpus: Corpus, path: str, removed: list[RemovedLine]) -> Iterator[RemovedLine]:
+    """The lines removed from one file, given newest commit first as git logs them, without those put back where they stood and without the wrong ones that stood in their place meanwhile."""
+    now = corpus.text(path).splitlines() if corpus.exists(path) else []
+    stand_ins: Counter[str] = Counter()
+    for sha, lines in reversed([(sha, list(lines)) for sha, lines in groupby(removed, key=lambda line: line.sha)]):
+        before, after = lines_at(corpus, f"{sha}^", path), lines_at(corpus, sha, path)
+        lost: list[RemovedLine] = []
+        for line in lines if now[: len(before)] != before else ():
+            if stand_ins[line.line]:
+                stand_ins[line.line] -= 1
+            else:
+                lost.append(line)
+        if not lost and len(before) == len(after):
+            stand_ins += Counter(after) - Counter(before) - Counter(now)
+        yield from lost
+
+
 def removed_line_findings(corpus: Corpus, start: HistoryStart) -> Iterator[Finding]:
-    """Fail every line a commit since the start removed from an events, session, failures or measurement file, except in a commit the project lists as a journal correction that a person ruled."""
+    """Fail every line a commit since the start removed from an events, session, failures or measurement file, except one put back where it stood, and except in a commit the project lists as a journal correction that a person ruled."""
     corrected = {correction.commit for correction in project_of(corpus.schema).journal_corrections}
-    for removed in lines_removed_since(corpus.root, corpus.schema, start):
-        if removed.sha not in corrected:
+    history = list(lines_removed_since(corpus.root, corpus.schema, start))
+    lost = {line for path in {removed.path for removed in history} for line in lines_still_lost(corpus, path, [removed for removed in history if removed.path == path])}
+    for removed in history:
+        if removed in lost and removed.sha not in corrected:
             yield fail(removed.path, f"commit {removed.sha[:SHORT_SHA_WIDTH]} removes a written line: {removed.line[:QUOTED_LINE_WIDTH]!r}{CORRECTION_WAY}")
 
 

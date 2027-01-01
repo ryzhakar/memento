@@ -63,5 +63,10 @@ def tracks(root: Path, path: str) -> bool:
 
 def file_at_head(root: Path, path: str) -> bytes | None:
     """The bytes HEAD holds at a path, or None when HEAD holds none."""
-    shown = git_exit_status(root, "show", f"HEAD:{path}")
+    return file_at(root, "HEAD", path)
+
+
+def file_at(root: Path, revision: str, path: str) -> bytes | None:
+    """The bytes a revision holds at a path, or None when it holds none."""
+    shown = git_exit_status(root, "show", f"{revision}:{path}")
     return shown.stdout if shown.returncode == 0 else None

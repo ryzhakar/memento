@@ -317,7 +317,7 @@ CLOSED_FAILURES = f"{HISTORY}/2026-09-30/failures.md"
 CLOSE_LAYOUT = "a close block is its header, one blank line, then its fields with no blank line among them"
 FAILURE_LAYOUT = "a failure entry is its title, then a blank line before each one-line paragraph"
 CORRECTION_WAY = (
-    "; where a person ruled it, list it under project.journal_corrections in .claude/memento.yaml: "
+    "; a new commit that puts the line back where it stood, letter for letter, ends this; where a person ruled it, list it under project.journal_corrections in .claude/memento.yaml: "
     "commit <full sha>, ruling <events path> <minute of their decision line>"
 )
 
