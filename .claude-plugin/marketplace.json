@@ -8,8 +8,8 @@
       "name": "memento",
       "source": "./plugin",
       "description": "A memory and record-keeping system for agents without continuity across sessions.",
-      "version": "0.20.1",
-      "repository": "https://github.com/ryzhakar/memento",
+      "version": "0.20.2",
+      "repository": "https://github.com/the-agents-of-anarchy/memento",
       "license": "MIT"
     }
   ],

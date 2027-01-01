@@ -20,7 +20,7 @@ TOOL="$HOME_OF_VERSION/bin/memento"
 # Both are links: -x also fails when the Python that the copy was made with is gone.
 if ! [ -x "$TOOL" ] || ! [ -x "$HOME_OF_VERSION/tools/memento/bin/python" ]; then
   UV_TOOL_DIR="$HOME_OF_VERSION/tools" UV_TOOL_BIN_DIR="$HOME_OF_VERSION/bin" \
-    uv tool install --quiet "memento @ git+https://github.com/ryzhakar/memento@v${VERSION}" >&2 ||
+    uv tool install --quiet "memento @ git+https://github.com/the-agents-of-anarchy/memento@v${VERSION}" >&2 ||
     { echo "memento launcher: memento $VERSION is not installed yet and could not be fetched from GitHub; until it can, follow the steps each skill describes instead" >&2; exit 1; }
   # Each release takes some 23 MB, so a new one clears away those that no call has used for a day; a session that still runs one fetches it again.
   for old in "${HOME_OF_VERSION%/*}"/[0-9]*.[0-9]*.[0-9]*/; do

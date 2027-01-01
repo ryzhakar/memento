@@ -4,7 +4,7 @@ A memory and record-keeping system for agents without continuity across sessions
 
 `memory` `continuity` `sessions` `record-keeping` `agents`
 
-    /plugin install memento --marketplace ryzhakar/memento
+    /plugin install memento --marketplace the-agents-of-anarchy/memento
 
 ## Skills
 

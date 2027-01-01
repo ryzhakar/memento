@@ -1,8 +1,8 @@
 {
   "name": "memento",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "description": "A memory and record-keeping system for agents without continuity across sessions.",
-  "repository": "https://github.com/ryzhakar/memento",
+  "repository": "https://github.com/the-agents-of-anarchy/memento",
   "license": "MIT",
   "keywords": ["memory", "continuity", "sessions", "record-keeping", "agents"]
 }
