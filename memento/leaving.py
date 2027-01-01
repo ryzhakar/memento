@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import typer
@@ -12,7 +13,7 @@ from memento.candidate import failure_identities
 from memento.findings import normalized, run_checks, schema_mapping
 from memento.journal_spans import span_of, span_path
 from memento.living import home_of, map_rows
-from memento.private import NAMES_ONE, JournalPlace, journal_files, store_place
+from memento.private import NAMES_ONE, JournalPlace, drafts_folder, journal_files, store_place
 from memento.project import history_directory
 from memento.schema import AGENT_KINDS, DIRECTORY_MARK, SCHEMA_HOME, Schema, agreeing_schema, keeps_journal, load_corpus, structure_disagreements
 
@@ -99,8 +100,14 @@ def refuse_journal_left_behind(environment: Environment, schema: Schema, place: 
             raise Refusal(f"the private store lacks {path} as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand")
 
 
-def leave_journal(environment: Environment) -> list[str]:
-    """Take the journal out of the project's schema and map, its written files staying where they are, and return the two paths."""
+def lines_on_old_folders(path: str, text: str, folders: list[str]) -> list[str]:
+    """Where a text still names one of the folders the journal and its drafts lay in, as '<path>:<line>', the entry that retires one left out."""
+    names = [f"{Path(folder).name}{DIRECTORY_MARK}" for folder in folders]
+    return [f"{path}:{number}" for number, line in enumerate(text.splitlines(), 1) if any(name in line for name in names) and not line.lstrip().startswith("- path:")]
+
+
+def leave_journal(environment: Environment) -> tuple[list[str], list[str]]:
+    """Take the journal out of the project's schema and map, its written files staying where they are, and return the two paths and the lines that still speak of its folders."""
     schema = agreeing_schema(environment.store.root)
     if not keeps_journal(schema):
         raise Refusal("this project keeps no journal to leave")
@@ -122,13 +129,14 @@ def leave_journal(environment: Environment) -> list[str]:
     with environment.store.transaction() as act:
         for path, text in changes.items():
             act.replace(path, text)
-    return list(changes)
+    folders = [history_directory(schema), drafts_folder(schema)]
+    return list(changes), [line for path, text in changes.items() for line in lines_on_old_folders(path, text, folders)]
 
 
 LEAVE_HELP = (
     "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
     "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
-    "verbs write to the store. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths and commits nothing. Refuses: a project that keeps no journal; no "
+    "verbs write to the store. The schema changes on the word of the person who decides on it, so run this on that word. Prints the two paths, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
     "store named; a journal file the store lacks or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
 )
 
@@ -136,5 +144,7 @@ LEAVE_HELP = (
 def leave(ctx: typer.Context, quiet: bool = quiet_option()) -> None:
     """Take the journal out of a project's schema and map."""
     with refusals_reported():
-        changed = leave_journal(ctx.obj)
+        changed, speaking = leave_journal(ctx.obj)
     announce("\n".join(changed), quiet)
+    if speaking and not quiet:
+        typer.echo(f"these lines still speak of the folders the journal lay in; mend by hand what is no longer true: {', '.join(speaking)}", err=True)

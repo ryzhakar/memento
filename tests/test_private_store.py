@@ -336,6 +336,18 @@ def test_leaving_takes_out_the_journal_alone_and_keeps_every_other_line(record_t
     assert len(added) <= 3, added
 
 
+def test_leaving_names_the_lines_that_still_speak_of_the_old_folders(record_tree: Path, private: Path) -> None:
+    path = record_tree / SCHEMA_PATH
+    path.write_text(path.read_text(encoding="utf-8") + "filing:\n  - history/ holds dated journal records only.\n  - Prose has no hard wrapping.\n", encoding="utf-8")
+    commit_tree(record_tree, "words on filing")
+    memento(record_tree, private, "store", "take")
+    left = memento(record_tree, private, "store", "leave")
+    number = path.read_text(encoding="utf-8").splitlines().index("  - history/ holds dated journal records only.") + 1
+    told = next(line for line in left.stderr.splitlines() if line.startswith("these lines still speak"))
+    assert f"{SCHEMA_PATH}:{number}" in told.split(": ", 1)[1].split(", ")
+    assert f"{SCHEMA_PATH}:{number + 1}" not in told
+
+
 def test_leaving_waits_until_the_store_holds_the_whole_journal(record_tree: Path, private: Path) -> None:
     lacking = f"the private store lacks {HISTORY}/2026-09-30/events.md as it stands here; 'memento store take' copies a journal once, and a line written here since goes into the store by hand"
     assert refused(memento(record_tree, private, "store", "leave")) == lacking
