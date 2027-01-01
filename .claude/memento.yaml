@@ -275,10 +275,6 @@ products:
   - path: README.md
     reason: The package readme named by pyproject.toml; users read it, records are not a human concern.
 
-retired:
-  - path: docs/orchestration_log/history/
-    reason: the journal went to its agents' private stores
-
 project:
   ratified_on: "2026-10-13"
   main_branch: main
