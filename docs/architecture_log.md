@@ -34,3 +34,10 @@ FROM → TO:     The HEAD line of a close block named a new day's folder alone, 
 WHY:           A failures file lost before its commit was reported by nothing, and on a new day it could not even be missed by name.
 INVALIDATES:   Every pat-down of 0.12.1 to 0.16.1 that showed no gone journal file: it did not look. A close block written before 0.16.2 that names a new day's folder gives one gone line at the next start.
 EVIDENCE:      tests/test_read.py; released in v0.16.2.
+
+## 2027-01-01 — An agent's journal may lie in a private store of its own
+KIND:          runnable
+FROM → TO:     Every project kept its agents' journal, session notes and drafts in its own repository, and an agent was whoever worked from one project's charter and records → a project whose schema lists none of the journal kinds leaves them to each agent's private store, a git repository apart from every project, and an agent is the same one wherever it goes on from the same journal.
+WHY:           The diary of an agent lay open in public repositories, and an agent is larger than a single project (ruling of person:ryzhakar, 2027-01-01, heard by newcomers--identity).
+INVALIDATES:   Every note that the journal must lie in the project, that the schema must list events, digest, failure and scratch, and that a retired project ends its operator. A project that lists the journal kinds works as before.
+EVIDENCE:      tests/test_private_store.py; released in v0.17.0.
