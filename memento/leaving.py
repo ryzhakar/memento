@@ -19,6 +19,7 @@ from memento.schema import AGENT_KINDS, DIRECTORY_MARK, SCHEMA_HOME, Schema, agr
 
 type KeyPath = tuple[str, ...]
 
+LEFT_DRAFTS = "drafts from before the journal went to its agents' private stores"
 BY_HAND = f"{SCHEMA_HOME} is written in a form memento does not edit; take the journal out of it by hand, as 'memento store take --help' says"
 
 
@@ -65,18 +66,23 @@ def with_retired(text: str, entry: dict[str, str]) -> str:
     return "".join([*lines[:end], *(shift + line[2:] for line in item), *lines[end:]])
 
 
-def schema_without_journal(text: str, schema: Schema) -> tuple[str, list[str]]:
-    """The schema's text without its journal and with the old folder retired, and the kinds taken out; refused where the lines do not say what the schema then means."""
+def schema_without_journal(text: str, schema: Schema, tracked: Iterable[str]) -> tuple[str, list[str]]:
+    """The schema's text without its journal and with the old folder retired, the one of the drafts too where git holds files in it, and the kinds taken out; refused where the lines do not say what the schema then means."""
     history = f"{history_directory(schema)}{DIRECTORY_MARK}"
     gone = [kind for kind, spec in schema["kinds"].items() if kind in AGENT_KINDS or spec["home"].startswith(history)]
     meant: dict[str, Any] = yaml.safe_load(text)
     unwanted: list[KeyPath] = [("kinds", kind) for kind in gone]
     unwanted += [path for path in (("events",), ("project", "journal_corrections")) if path[-1] in (meant if len(path) == 1 else meant["project"])]
-    entry = {"path": history, "reason": LEFT_FOR_STORES}
+    entries = [{"path": history, "reason": LEFT_FOR_STORES}]
+    drafts = drafts_folder(schema)
+    if any(path.startswith(drafts) for path in tracked):
+        entries.insert(0, {"path": drafts, "reason": LEFT_DRAFTS})
     for path in unwanted:
         del (meant if len(path) == 1 else meant[path[0]])[path[-1]]
-    meant["retired"] = [*(meant.get("retired") or []), entry]
-    new = with_retired(without_keys(text, unwanted), entry)
+    meant["retired"] = [*(meant.get("retired") or []), *entries]
+    new = without_keys(text, unwanted)
+    for entry in entries:
+        new = with_retired(new, entry)
     try:
         said = yaml.safe_load(new)
     except yaml.YAMLError:
@@ -116,7 +122,7 @@ def leave_journal(environment: Environment, others: bool = False) -> tuple[list[
     place = store_place(environment, f"no private store is named; {NAMES_ONE}")
     refuse_journal_left_behind(environment, schema, place, others)
     corpus = load_corpus(environment.store.root)
-    new, gone = schema_without_journal(corpus.text(SCHEMA_HOME), schema)
+    new, gone = schema_without_journal(corpus.text(SCHEMA_HOME), schema, corpus.tracked)
     map_path = home_of(corpus, "map")
     wanted = schema_mapping(yaml.safe_load(new))
     changes = {SCHEMA_HOME: new}
@@ -138,7 +144,7 @@ def leave_journal(environment: Environment, others: bool = False) -> tuple[list[
 
 LEAVE_HELP = (
     "Take the journal out of a project whose journal the private store holds: from .claude/memento.yaml the kinds events, digest, failure and scratch, a kind homed in the same folder, the events block and "
-    "project.journal_corrections; from the map their rows; and list the old folder under retired. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
+    "project.journal_corrections; from the map their rows; and list the old folder under retired, and that of the drafts where git holds files in it. Every other line of the two files stays as it is, and so do the journal's old files. From then on the journal "
     "verbs of everybody who works here write to a store of their own, and whoever has not taken their files yet still can. It changes the schema for everybody who works here, so let them know first; where a person keeps the schema's shape to themselves, run it on their word. Prints the paths changed, the map's only where there is a map, names on stderr the lines of both files that still speak of the old folders, and commits nothing. Refuses: a project that keeps no journal; no "
     "store named; a journal file the store lacks, unless --others says that such files are other agents', or holds in an older state; a schema written in a form memento cannot edit line by line; any FAIL the change would add."
 )

@@ -452,6 +452,20 @@ def test_a_file_is_taken_once_and_only_from_the_journal(shared_project: Path, pr
     assert refused(memento(shared_project, private, "store", "take", LAB_EVENTS)) == f"{private}/{TAKEN}/2026-10-01/events-lab.md is there already; a journal file is taken once"
 
 
+def test_drafts_that_git_holds_are_retired_with_the_journal(record_tree: Path, private: Path) -> None:
+    draft = record_tree / "docs/orchestration_log/recon/2026-10-01/plan.md"
+    draft.parent.mkdir(parents=True, exist_ok=True)
+    draft.write_text("# a plan\n", encoding="utf-8")
+    commit_tree(record_tree, "a draft in git")
+    memento(record_tree, private, "store", "take")
+    left = memento(record_tree, private, "store", "leave")
+    assert left.exit_code == 0, left.stderr
+    retired = yaml.safe_load((record_tree / SCHEMA_PATH).read_text(encoding="utf-8"))["retired"]
+    assert [entry["path"] for entry in retired[-2:]] == ["docs/orchestration_log/recon/", f"{HISTORY}/"]
+    commit_tree(record_tree, "the journal leaves")
+    assert memento(record_tree, private, "check").stdout == "records: 0 FAIL, 0 WARN\n"
+
+
 def test_a_project_without_a_map_lets_its_journal_go_too(record_tree: Path, private: Path) -> None:
     (record_tree / ".claude/memento-map.md").unlink()
     commit_all(record_tree)
