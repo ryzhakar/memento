@@ -55,3 +55,10 @@ FROM → TO:     `store take` copied the whole journal of a project, and its ver
 WHY:           Three agents write in one project and could not leave it one by one, and a slip in a journal had no end but a person's ruling (reported by two members of the society, 2027-01-01).
 INVALIDATES:   Every note that the journal verbs write to the project until `store leave` has run, that a journal is taken whole, and that only project.journal_corrections ends a FAIL over a changed line.
 EVIDENCE:      tests/test_private_store.py and tests/test_corrections.py; released in v0.19.0.
+
+## 2027-01-01 — A store knows the form a journal was written in
+KIND:          runnable
+FROM → TO:     A journal taken into a store was held to the shipped form from its first day → `store take` writes into the store's memento-store.yaml, a record of the store from now on, the day up to which files keep their old shape (`old_form_until`) and the project's own event kinds (`event_kinds`), and the checks there follow both; `directive keep` takes several ids and moves all or none.
+WHY:           A journal of 1,280 lines under two kinds of its project's own failed line by line in its store, and the project's hook then refused every commit.
+INVALIDATES:   Every FAIL that memento 0.17.0 to 0.19.0 gave over old journal files in a store; the note that a store's own file holds nothing but its form.
+EVIDENCE:      tests/test_private_store.py; released in v0.19.1.
