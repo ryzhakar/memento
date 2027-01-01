@@ -225,11 +225,11 @@ def test_runs_out_of_execution_order_or_overlapping_are_refused(measured: Measur
 
 def test_items_measured_on_different_machines_or_environments_are_refused(measured: MeasuredTree) -> None:
     first = parsed_item(measured, measured.old, name="a")
-    other_machine = {"stated": {"text": "a 15 GB sandbox", "source": "docs/sandbox.md:1"}}
+    other_machine = {"stated": {"text": "a 1 GB sandbox", "source": "docs/sandbox.md:1"}}
     second = record_item(measured, "b", run_record(measured.old, parsed_run(measured, LATE_START, LATE_END), machine=other_machine))
     message = (
         'items 1 and 2 ran on different machines ({"stated": {"text": "M0 Test 8 GB", "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}} '
-        'vs {"stated": {"text": "a 15 GB sandbox", "source": "docs/sandbox.md:1"}})'
+        'vs {"stated": {"text": "a 1 GB sandbox", "source": "docs/sandbox.md:1"}})'
     )
     assert_refused(measured, entry_spec(measured, [first, second]), message)
     other_env = {"stated": {"versions": {"sample-lib": "1.40.0"}, "source": "docs/sandbox.md:1"}}
@@ -663,8 +663,8 @@ def test_a_run_record_memory_reading_finer_than_its_raw_texts_resolution_is_refu
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw="interval_ms=500\npeak 12.34 GB\n", readings=readings)]), message)
 
 
-BSD_BLOCK = "        0.15 real         0.14 user         0.03 sys\n   334823424  maximum resident set size\n"
-BSD_READINGS = {"wall": {"ns": 150000000, "resolution_ns": 10000000}, "max_rss": {"bytes": 334823424, "resolution_bytes": 1}}
+BSD_BLOCK = "        0.15 real         0.14 user         0.03 sys\n   300000000  maximum resident set size\n"
+BSD_READINGS = {"wall": {"ns": 150000000, "resolution_ns": 10000000}, "max_rss": {"bytes": 300000000, "resolution_bytes": 1}}
 
 
 def test_a_run_record_wall_in_another_unit_than_its_time_l_line_prints_is_refused(measured: MeasuredTree) -> None:
@@ -675,7 +675,7 @@ def test_a_run_record_wall_in_another_unit_than_its_time_l_line_prints_is_refuse
 
 def test_a_run_record_max_rss_at_a_factor_of_its_time_l_line_is_refused(measured: MeasuredTree) -> None:
     readings = BSD_READINGS | {"max_rss": {"bytes": 342858162176, "resolution_bytes": 1024}}
-    message = 'item 1: max_rss reading {"bytes": 342858162176, "resolution_bytes": 1024} disagrees with its raw text, which prints 334823424 B on line 2'
+    message = 'item 1: max_rss reading {"bytes": 342858162176, "resolution_bytes": 1024} disagrees with its raw text, which prints 300000000 B on line 2'
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=BSD_BLOCK, readings=readings)]), message)
 
 
@@ -773,11 +773,11 @@ def test_a_run_record_max_rss_and_wall_over_prose_that_prints_a_larger_unit_are_
 
 
 def test_a_run_record_footprint_lands_in_bytes_from_its_time_l_line_and_is_refused_at_a_factor_of_it(measured: MeasuredTree) -> None:
-    raw = BSD_BLOCK + "   328058560  peak memory footprint\n"
-    footprint = {"bytes": 328058560, "resolution_bytes": 1}
+    raw = BSD_BLOCK + "   290000000  peak memory footprint\n"
+    footprint = {"bytes": 290000000, "resolution_bytes": 1}
     assert add_entry(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=raw, readings=BSD_READINGS | {"footprint": footprint})])).exit_code == 0
     kibibytes = {"bytes": 335931965440, "resolution_bytes": 1024}
-    message = f'item 1: footprint reading {json.dumps(kibibytes)} disagrees with its raw text, which prints 328058560 B on line 3'
+    message = f'item 1: footprint reading {json.dumps(kibibytes)} disagrees with its raw text, which prints 290000000 B on line 3'
     assert_refused(measured, entry_spec(measured, [parsed_item(measured, measured.old, raw=raw, readings=BSD_READINGS | {"footprint": kibibytes})]), message)
 
 

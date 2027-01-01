@@ -92,7 +92,7 @@ def test_reopening_on_the_day_the_last_span_closed_extends_that_days_events_file
 
 def test_the_tail_runs_from_the_open_spans_last_span_event_to_its_end(record_tree: Path) -> None:
     later = [
-        "2026-10-01T09:20 | owner | span-event | owner ordered visible re-binding",
+        "2026-10-01T09:20 | owner | span-event | owner asked for a shorter report",
         "2026-10-01T09:30 | self | decision | the tail starts above",
     ]
     for line in later:

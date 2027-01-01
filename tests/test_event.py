@@ -98,7 +98,7 @@ def test_an_event_with_no_events_file_under_history_is_refused(record_tree: Path
 
 
 def test_a_span_event_neither_opening_nor_closing_leaves_the_span_open(record_tree: Path) -> None:
-    append_to_open_events_file(record_tree, "2026-10-01T09:25 | owner | span-event | owner ordered visible re-binding")
+    append_to_open_events_file(record_tree, "2026-10-01T09:25 | owner | span-event | owner asked for a shorter report")
     result = run_memento(record_tree, "events", "add", "self", "decision", "x")
     assert result.exit_code == 0
 
@@ -273,7 +273,7 @@ def test_the_actors_of_a_schema_written_before_handles_still_agree(record_tree: 
         assert structure_disagreements(schema) == []
 
 
-@pytest.mark.parametrize("model", ["zai-org/GLM-5.3", "bienenelfe-1:latest", "claude-opus-5-6[1m]"])
+@pytest.mark.parametrize("model", ["zai-org/GLM-5.3", "local-model-1:latest", "claude-opus-5-6[1m]"])
 def test_a_model_name_of_any_provider_stays_on_the_line(record_tree: Path, model: str) -> None:
     run_memento(record_tree, "events", "add", "self", "decision", "built", model=model)
     assert f"| self:{model} | decision | built\n" in (record_tree / OPEN_EVENTS_FILE).read_text(encoding="utf-8")

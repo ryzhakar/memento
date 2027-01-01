@@ -123,7 +123,7 @@ def test_the_scaffold_declares_none_of_the_five_kinds_only_the_first_project_use
     assert not {"results", "string_recipes", "label_audit", "label_defects", "report"} & declared.keys()
 
 
-GOAL = 'keep the photo archive whole, {sorted} & "found" at once'
+GOAL = 'keep the list complete, {sorted} & "found" at once'
 GROUND = "owner, 2026-12-27, typed to the contact; that session's journal, line 12"
 
 
@@ -150,10 +150,10 @@ def test_init_takes_the_address_of_a_persons_word_for_a_goals_ground(tmp_path: P
 
 def test_a_goal_with_evidence_is_finite_and_passes_the_check(tmp_path: Path) -> None:
     root = fresh_repository(tmp_path)
-    assert run(root, "init", "--goal", GOAL, "--goal-ground", GROUND, "--goal-evidence", "a restore of every photo").returncode == 0
+    assert run(root, "init", "--goal", GOAL, "--goal-ground", GROUND, "--goal-evidence", "a check of every entry").returncode == 0
     charter = (root / "CLAUDE.md").read_text()
     assert "· finite · active" in charter
-    assert "- evidence: a restore of every photo\n- ground:" in charter
+    assert "- evidence: a check of every entry\n- ground:" in charter
     commit_all(root)
     assert "records: 0 FAIL, 0 WARN" in run(root, "check").stdout
 

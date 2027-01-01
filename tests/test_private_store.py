@@ -283,11 +283,11 @@ def test_the_variable_names_the_store_before_the_file_and_a_worktree_reads_its_m
 
 
 def test_a_project_keeps_its_folder_in_the_store_wherever_it_is_cloned(project: Path, private: Path, tmp_path: Path) -> None:
-    git(project, "remote", "add", "origin", "git@example.com:somebody/photo-archive.git")
+    git(project, "remote", "add", "origin", "git@example.com:somebody/sample-list.git")
     git(tmp_path, "clone", "-q", str(project), "another-name")
-    git(tmp_path / "another-name", "remote", "set-url", "origin", "https://example.com/somebody/photo-archive")
+    git(tmp_path / "another-name", "remote", "set-url", "origin", "https://example.com/somebody/sample-list")
     opened = memento(project, private, "events", "open", "a span").stdout
-    assert opened.startswith("projects/photo-archive/journal/2026-10-01/events.md: ")
+    assert opened.startswith("projects/sample-list/journal/2026-10-01/events.md: ")
     assert memento(tmp_path / "another-name", private, "events", "tail").stdout == opened.partition(": ")[2]
 
 

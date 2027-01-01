@@ -249,10 +249,10 @@ def test_a_ground_with_a_date_and_nobodys_word_fails(record_tree: Path) -> None:
 
 
 def test_the_quoted_words_of_a_person_in_a_ground_are_no_path(record_tree: Path) -> None:
-    replace_once(record_tree, "docs/conventions.md", "ground  owner ruling", 'ground  "use tools/clis/other", owner ruling')
+    replace_once(record_tree, "docs/conventions.md", "ground  owner ruling", 'ground  "use tools/other", owner ruling')
     assert run_memento(record_tree, "check").exit_code == 0
-    replace_once(record_tree, "docs/conventions.md", '"use tools/clis/other", owner', "use tools/clis/other, owner")
-    assert "ground names 'tools/clis/other', which is not a committed path" in run_memento(record_tree, "check").stdout
+    replace_once(record_tree, "docs/conventions.md", '"use tools/other", owner', "use tools/other, owner")
+    assert "ground names 'tools/other', which is not a committed path" in run_memento(record_tree, "check").stdout
 
 
 def test_the_version_prints_outside_a_project(tmp_path: Path) -> None:

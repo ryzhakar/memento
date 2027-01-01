@@ -380,7 +380,7 @@ def test_a_root_checkout_still_writes_the_main_span(record_tree: Path) -> None:
 
 
 UNTRACKED_FILE = "docs/orchestration_log/archive/follow-ups.md"
-UNTRACKED_DIRECTORY = "delivered_dashboards"
+UNTRACKED_DIRECTORY = "sample_outputs"
 TRACKED_SPEC = "docs/specs/notes.txt"
 
 
