@@ -257,6 +257,18 @@ def test_store_init_makes_a_repository_and_refuses_a_second_time(project: Path, 
     assert refused(memento(project, None, "store", "init", str(private))) == f"{private} is a private store already"
 
 
+def test_a_store_takes_the_projects_git_identity_where_the_machine_has_none(project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    git(project, "config", "user.name", "b")
+    git(project, "config", "user.email", "b@example.com")
+    made = memento(project, None, "store", "init", str(tmp_path / "store"), "--quiet")
+    assert (made.exit_code, made.output) == (0, "")
+    assert git_exit_status(tmp_path / "store", "log", "-1", "--format=%an %ae").stdout == b"b b@example.com\n"
+
+
 def test_store_init_refuses_a_place_inside_a_repository(project: Path) -> None:
     inside = project / "own"
     assert refused(memento(project, None, "store", "init", str(inside))) == f"{inside} lies inside the repository {project}; a private store is a repository of its own"

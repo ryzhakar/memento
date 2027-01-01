@@ -176,8 +176,13 @@ def take_journal(environment: Environment) -> tuple[list[str], str]:
     return sorted(taken), f"drafts are not taken; copy those you still need from {drafts_folder(schema)} into {place.root}/{drafts_folder(place.schema)}, a folder for each date"
 
 
-def begin_store(path: Path) -> None:
-    """Make a private store: a new repository holding the mark memento knows it by, committed."""
+def git_identity(root: Path) -> dict[str, str]:
+    """The name and the address git signs a commit with, as its settings give them at a folder; empty where none stand."""
+    return {name: git_exit_status(root, "config", "--get", name).stdout.decode().strip() for name in ("user.name", "user.email")}
+
+
+def begin_store(path: Path, project: Path) -> None:
+    """Make a private store: a new repository holding the mark memento knows it by, committed under the project's git identity where the machine has none of its own."""
     if (path / STORE_MARK).exists():
         raise Refusal(f"{path} is a private store already")
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
@@ -188,6 +193,10 @@ def begin_store(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
     (path / STORE_MARK).write_text(STORE_MARK_TEXT, encoding="utf-8")
     git_output(path, "init", "-q", "-b", "main")
+    known, lent = git_identity(path), git_identity(project)
+    for name in known:
+        if not known[name] and lent[name]:
+            git_output(path, "config", name, lent[name])
     git_output(path, "add", "--", STORE_MARK)
     committed = git_exit_status(path, "commit", "-q", "-m", FIRST_SUBJECT)
     if committed.returncode != 0:
@@ -199,15 +208,15 @@ def begin_store(path: Path) -> None:
     help=(
         "Make a private store at a path: a new git repository with one committed file, memento-store.yaml, by which memento knows it. A project whose schema lists no events, digest and "
         "failure kinds then has its journal in the store, in projects/<the name of the project's remote, else of its folder>/journal/, once .memento-store at the top of its checkout, which git should ignore, or the "
-        "MEMENTO_STORE variable holds the path. Pages that go with the agent everywhere lie in own/, those on one job in projects/<name>/notes/, and the pat-down names both to be read. Give the store a private remote of its own, or it is lost with its machine. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
+        "MEMENTO_STORE variable holds the path. Pages that go with the agent everywhere lie in own/, those on one job in projects/<name>/notes/, and the pat-down names both to be read. Where git has no name and address of yours for the whole machine, the store takes those of the project you stand in. Give the store a private remote of its own, or it is lost with its machine. Prints the path. Refuses: a path that is a store already, that is not empty, or that lies "
         "inside another repository; a commit git rejects."
     ),
 )
-def init(path: str = typer.Argument(..., help="Where the store goes, a folder that is absent or empty."), quiet: bool = quiet_option()) -> None:
+def init(ctx: typer.Context, path: str = typer.Argument(..., help="Where the store goes, a folder that is absent or empty."), quiet: bool = quiet_option()) -> None:
     """Make a private store."""
     place = Path(path).expanduser()
     with refusals_reported():
-        begin_store(place)
+        begin_store(place, ctx.obj.store.root)
     announce(str(place), quiet)
 
 
