@@ -41,7 +41,7 @@ Let the pointer in the charter bring the schema along with it; never copy the sc
 
 Take the schema as declared by the person who decides on the shape of the records; never author one in their place.
 
-Amend the schema on that person's word; never amend it otherwise.
+Amend the schema on that person's word, an order of theirs that the change carries out included; never amend it otherwise.
 
 Record what each amendment replaced; never leave it unrecorded.
 </take-the-schema-as-declared>
