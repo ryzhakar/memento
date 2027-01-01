@@ -10,7 +10,3 @@
 | .claude/memento-map.md | map | start | index of records |
 | docs/capabilities.md | fact | need | what the tool is and does, dated |
 | docs/measurements.yaml | measurement | need | every performance reading, with its context |
-| docs/specs/ | spec | need | current specifications of unbuilt work |
-| docs/user_deferred_items.md | deferral | need | work a person postponed |
-| docs/reference/ | reference | latent | upstream specifications as a person supplied them |
-| docs/orchestration_log/archive/ | archived | latent | out of force, kept |

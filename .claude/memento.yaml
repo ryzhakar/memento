@@ -74,9 +74,8 @@ kinds:
     label_width: 15
     word_cap: 300
     aging: >
-      Over budget, oldest entries move whole and unedited into
-      docs/orchestration_log/archive/architecture_log-<first date>--<last
-      date>.md, which joins the retired list.
+      Over budget, oldest entries move whole and unedited into an archive file;
+      the kind archived joins this schema first.
     format: >
       `## YYYY-MM-DD — Title`, or `## YYYY-MM-DD → YYYY-MM-DD — Title` for
       multi-day change, then fields in order: required always, others when
@@ -145,45 +144,6 @@ kinds:
       executed. Refuses arithmetic estimates, quality metrics, and readings
       without code sha and machine. Other records hold no measurement; they cite
       an entry by id, rarely. Journal-tier kinds keep their figures.
-
-  spec:
-    home: docs/specs/
-    tier: dossier
-    load: need
-    verification: grounded
-    format: >
-      One Markdown file per scope of unbuilt work, named for the scope. Each
-      decision stated once, naming the ruling or record it rests on.
-    admission: >
-      Current specifications only: design of unbuilt work, rulings
-      folded in. Once built, a spec moves whole to archive. Refuses plans,
-      prompts, reviews and anything already built.
-
-  deferral:
-    home: docs/user_deferred_items.md
-    tier: dossier
-    load: need
-    verification: person-stated
-    admission: >
-      Written by the person who put the work off, in their framing. Resolved entry is deleted,
-      resolution written as one events line.
-
-  reference:
-    home: docs/reference/
-    tier: dossier
-    load: latent
-    verification: person-stated
-    admission: >
-      Upstream specifications the project consumes, as a person supplied them.
-      Refuses the project's reading of them (fact or frame). Superseded on
-      their word.
-
-  archived:
-    home: docs/orchestration_log/archive/
-    tier: archive
-    load: latent
-    verification: none
-    admission: Records out of force and kept. Moved in, never out.
 
 token_estimate:
   tokens_per_word: 2.5

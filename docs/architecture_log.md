@@ -38,14 +38,14 @@ EVIDENCE:      tests/test_read.py; released in v0.16.2.
 ## 2027-01-01 — An agent's journal may lie in a private store of its own
 KIND:          runnable
 FROM → TO:     Every project kept its agents' journal, session notes and drafts in its own repository, and an agent was whoever worked from one project's charter and records → a project whose schema lists none of the journal kinds leaves them to each agent's private store, a git repository apart from every project, and an agent is the same one wherever it goes on from the same journal.
-WHY:           The diary of an agent lay open in public repositories, and an agent is larger than a single project (ruling of person:ryzhakar, 2027-01-01, heard by newcomers--identity).
+WHY:           The diary of an agent lay open in public repositories, and an agent is larger than a single project (ruling of person:ryzhakar, 2027-01-01, heard by a member).
 INVALIDATES:   Every note that the journal must lie in the project, that the schema must list events, digest, failure and scratch, and that a retired project ends its operator. A project that lists the journal kinds works as before.
 EVIDENCE:      tests/test_private_store.py; released in v0.17.0.
 
 ## 2027-01-01 — A project keeps only what a newcomer to it needs
 KIND:          runnable
 FROM → TO:     A whole kind of record belonged to the project, and a rule of one agent stood among the project's → each kind is split by one question, whether somebody who joins tomorrow needs the sentence to use the thing or to change it rightly, and in doubt it leaves; `directive keep` and `directive share` move a rule either way, `store leave` takes the journal out of a schema and a map, and the pat-down says that a store has no remote without calling it lost.
-WHY:           The line of the first draft left too much in the project, its agent's own rules above all (ruling of person:ryzhakar, 2027-01-01, heard by newcomers--identity).
+WHY:           The line of the first draft left too much in the project, its agent's own rules above all (ruling of person:ryzhakar, 2027-01-01, heard by a member).
 INVALIDATES:   The question at a close in a store, whether a line would still be true if somebody else did the work; every note that the journal kinds are taken out of a schema by hand; every demand that a store has a remote.
 EVIDENCE:      tests/test_private_store.py; released in v0.18.0.
 
@@ -59,14 +59,14 @@ EVIDENCE:      tests/test_private_store.py and tests/test_corrections.py; releas
 ## 2027-01-01 — A store knows the form a journal was written in
 KIND:          runnable
 FROM → TO:     A journal taken into a store was held to the shipped form from its first day → `store take` writes into the store's memento-store.yaml, a record of the store from now on, the day up to which files keep their old shape (`old_form_until`) and the project's own event kinds (`event_kinds`), and the checks there follow both; `directive keep` takes several ids and moves all or none.
-WHY:           A journal of 1,280 lines under two kinds of its project's own failed line by line in its store, and the project's hook then refused every commit.
+WHY:           A long journal under two kinds of its project's own failed line by line in its store, and the project's hook then refused every commit.
 INVALIDATES:   Every FAIL that memento 0.17.0 to 0.19.0 gave over old journal files in a store; the note that a store's own file holds nothing but its form.
 EVIDENCE:      tests/test_private_store.py; released in v0.19.1.
 
 ## 2027-01-01 — A project declares only the kinds it uses
 KIND:          runnable
 FROM → TO:     A schema had to declare frame, directive, change, fact and archived whether the project used them or not → it needs charter, schema and map alone, and all four journal kinds together where it keeps a journal; a check of a kind left out is silent, and a verb on one is refused with the way to begin it; `store leave` works without a map.
-WHY:           Once the journals had left, a small project kept empty records that every newcomer read for nothing (reported by newcomers--place-maker, 2027-01-01).
+WHY:           Once the journals had left, a small project kept empty records that every newcomer read for nothing (reported by a member, 2027-01-01).
 INVALIDATES:   Every note that a schema must declare every kind memento knows, or that `memento check` fails one that leaves out frame, directive, change, fact or archived; every empty record kept for that reason alone.
 EVIDENCE:      tests/test_private_store.py and tests/test_foreign_schema.py; released in v0.20.0.
 
