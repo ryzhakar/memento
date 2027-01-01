@@ -375,7 +375,7 @@ def row_data(**overrides: object) -> dict:
     """A valid row.yaml mapping, overridden per test."""
     base = {
         "approach": "new approach",
-        "world": "store.de × other.de",
+        "world": "north.example × south.example",
         "labels": "verified",
         "folds": "3",
         "R@P95/fold": "10.0%",
@@ -408,7 +408,7 @@ def test_results_add_lands_a_new_row(record_tree: Path) -> None:
     result = run_memento(record_tree, "results", "add", row)
     assert result.exit_code == 0
     text = (record_tree / "docs/results.md").read_text(encoding="utf-8")
-    assert "| new approach | store.de × other.de |" in text
+    assert "| new approach | north.example × south.example |" in text
     assert run_memento(record_tree, "check").exit_code == 0
 
 
@@ -558,7 +558,7 @@ def test_results_replace_replaces_the_row_in_place(record_tree: Path) -> None:
 
 def test_results_replace_refuses_an_absent_key(record_tree: Path) -> None:
     row = write_yaml(record_tree, ROW_YAML, row_data())
-    assert_refused(record_tree, "no row in docs/results.md carries key ('new approach', 'store.de × other.de')", "results", "replace", row)
+    assert_refused(record_tree, "no row in docs/results.md carries key ('new approach', 'north.example × south.example')", "results", "replace", row)
 
 
 def test_results_drop_deletes_the_row(record_tree: Path) -> None:
@@ -836,10 +836,10 @@ def test_results_set_refuses_a_value_its_column_refuses(record_tree: Path, colum
 
 
 def test_results_set_refuses_a_key_the_change_would_repeat(record_tree: Path) -> None:
-    row = write_yaml(record_tree, ROW_YAML, row_data(approach="contender", world="store.de × other.de"))
+    row = write_yaml(record_tree, ROW_YAML, row_data(approach="contender", world="north.example × south.example"))
     assert run_memento(record_tree, "results", "add", row).exit_code == 0
     before = (record_tree / RESULTS_FILE).read_bytes()
-    result = run_memento(record_tree, "results", "set", "contender", "store.de × other.de", "world", "contender")
+    result = run_memento(record_tree, "results", "set", "contender", "north.example × south.example", "world", "contender")
     assert result.exit_code == 1
     assert "refused: the change adds 1 FAIL" in result.stderr
     assert "already appears" in result.stderr

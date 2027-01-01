@@ -59,7 +59,7 @@ REPORT_TEXT = """# A report
 | 1 | 12.34 GB | 56.70 s |
 """
 REPORT_RAW = "| 1 | 12.34 GB | 56.70 s |\n"
-WORLD = "shop-a.example × shop-b.example"
+WORLD = "north.example × south.example"
 INPUT_ADDRESS = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
 
 
@@ -112,12 +112,12 @@ def code(sha: str) -> dict[str, Any]:
 
 def stated_machine() -> dict[str, Any]:
     """A machine stated by a report line."""
-    return {"stated": {"text": "M2 Max 32 GB", "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}}
+    return {"stated": {"text": "M0 Test 8 GB", "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}}
 
 
 def stated_env() -> dict[str, Any]:
     """An environment stated by a report line."""
-    return {"stated": {"versions": {"polars": "1.39.3"}, "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}}
+    return {"stated": {"versions": {"sample-lib": "1.39.3"}, "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}}
 
 
 def parsed_run(tree: MeasuredTree, started: str, ended: str, **fields: Any) -> dict[str, Any]:

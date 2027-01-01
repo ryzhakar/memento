@@ -21,7 +21,7 @@ Two skills are specified and unwritten. `decisions.md`, 2026-09-17, holds both.
 
 `/setup` explains the system to a user new to both the concept and the implementation and sets up the configuration, sourcing from the user what only the user decides and settling the rest. It is the one skill that may read `ONTOLOGY.md`, and it must, which makes the ontology a shipped runtime dependency with a single reader rather than a maintainer document travelling with the plugin.
 
-`memento:init` names the five skills a start reads (`pat-down`, `schema-resolution`, `authority-check`, `event-capture`, `record-writing`) and, for each of the other six, the moment at which it is read. Until 2026-12-28 it had the reader follow every reference to the end; three starts counted by a member then read some 10,200 words before their first act.
+`memento:init` names the five skills a start reads (`pat-down`, `schema-resolution`, `authority-check`, `event-capture`, `record-writing`) and, for each of the other six, the moment at which it is read. Until 2026-12-28 it had the reader follow every reference to the end; a start then read thousands of words before its first act.
 
 The plan's wave 4 has not run: plugin-validator over the whole plugin, resolution of every named path, the prose-carriage audit over the full slice set. `memento/README.md` is current for the shipped skills.
 
@@ -111,7 +111,7 @@ Close it by extending the audit's reading, not by moving the detection to the ga
 
 `memento/config/default.yaml` declares the record kinds across the five tiers, each with its home, its tier, and its verification depth, beside the event taxonomy, the verification depths, the kind form, and the provenance form. `schema-resolution`'s `<stop-the-check-at-the-shipped-default>` resolves through it.
 
-The kinds and their homes are the live downstream project's working set. The default succeeds the orchestration plugin's artifact contract, whose maintenance is deprecated.
+The kinds and their homes come from use in a running project. The default succeeds the orchestration plugin's artifact contract, whose maintenance is deprecated.
 
 The file carries no comments. Anything stating what a record admits takes one free-prose field, `admits`, carried by every kind and declared like any other field. `decisions.md`, 2026-09-17.
 

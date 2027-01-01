@@ -228,15 +228,15 @@ def test_items_measured_on_different_machines_or_environments_are_refused(measur
     other_machine = {"stated": {"text": "a 15 GB sandbox", "source": "docs/sandbox.md:1"}}
     second = record_item(measured, "b", run_record(measured.old, parsed_run(measured, LATE_START, LATE_END), machine=other_machine))
     message = (
-        'items 1 and 2 ran on different machines ({"stated": {"text": "M2 Max 32 GB", "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}} '
+        'items 1 and 2 ran on different machines ({"stated": {"text": "M0 Test 8 GB", "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}} '
         'vs {"stated": {"text": "a 15 GB sandbox", "source": "docs/sandbox.md:1"}})'
     )
     assert_refused(measured, entry_spec(measured, [first, second]), message)
-    other_env = {"stated": {"versions": {"polars": "1.40.0"}, "source": "docs/sandbox.md:1"}}
+    other_env = {"stated": {"versions": {"sample-lib": "1.40.0"}, "source": "docs/sandbox.md:1"}}
     second = record_item(measured, "b", run_record(measured.old, parsed_run(measured, LATE_START, LATE_END), env=other_env))
     message = (
-        'items 1 and 2 differ in env ({"stated": {"versions": {"polars": "1.39.3"}, "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}} '
-        'vs {"stated": {"versions": {"polars": "1.40.0"}, "source": "docs/sandbox.md:1"}}); an entry varies only its design\'s variable'
+        'items 1 and 2 differ in env ({"stated": {"versions": {"sample-lib": "1.39.3"}, "source": "docs/orchestration_log/recon/2026-10-01/report.md:3"}} '
+        'vs {"stated": {"versions": {"sample-lib": "1.40.0"}, "source": "docs/sandbox.md:1"}}); an entry varies only its design\'s variable'
     )
     assert_refused(measured, entry_spec(measured, [first, second]), message)
 

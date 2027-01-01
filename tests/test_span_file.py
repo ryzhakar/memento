@@ -42,7 +42,7 @@ def test_an_option_given_wins_over_the_file(tmp_path: Path, monkeypatch: pytest.
 
 
 def two_members(record_tree: Path) -> None:
-    for member in ("identity", "place-maker"):
+    for member in ("identity", "builder"):
         assert run_memento(record_tree, "events", "open", f"opened by {member}", "--suffix", member).exit_code == 0
 
 
@@ -58,13 +58,13 @@ def test_a_file_holding_a_suffix_alone_names_the_newest_span_of_that_suffix(reco
     added = run_memento(record_tree, "events", "add", "self", "decision", "mine")
     assert added.exit_code == 0, added.stderr
     assert newest_line(record_tree, "identity").endswith("| decision | mine")
-    assert newest_line(record_tree, "place-maker").endswith("open; opened by place-maker")
+    assert newest_line(record_tree, "builder").endswith("open; opened by builder")
 
 
 def test_the_span_option_takes_a_suffix_alone(record_tree: Path) -> None:
     two_members(record_tree)
-    assert run_memento(record_tree, "events", "add", "--span", "place-maker", "self", "decision", "mine").exit_code == 0
-    assert newest_line(record_tree, "place-maker").endswith("| decision | mine")
+    assert run_memento(record_tree, "events", "add", "--span", "builder", "self", "decision", "mine").exit_code == 0
+    assert newest_line(record_tree, "builder").endswith("| decision | mine")
 
 
 def test_a_span_opens_under_the_suffix_that_the_file_holds(record_tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:

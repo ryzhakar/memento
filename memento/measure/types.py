@@ -325,7 +325,7 @@ type Scale = Annotated[dict[ScaleName, Count], Field(min_length=1)]
 
 
 class WorldScope(Frozen):
-    """A client world, its fold, the content addresses it read, and its sizes."""
+    """A named world, its fold, the content addresses it read, and its sizes."""
 
     world: WorldName
     fold: Fold
@@ -334,7 +334,7 @@ class WorldScope(Frozen):
 
 
 class World(Frozen):
-    """Data from a client world."""
+    """Data from a named world."""
 
     world: WorldScope
 
